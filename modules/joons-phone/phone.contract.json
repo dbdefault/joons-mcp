@@ -1,0 +1,436 @@
+{
+  "schema_version": 1,
+  "args": [
+    "serve"
+  ],
+  "contracts": [
+    {
+      "tool": "phone.list",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "phone.list"
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.status",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "phone.status"
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.screenshot",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "phone.screenshot"
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "include_base64_in_json": {
+            "type": "boolean",
+            "description": "Optional legacy compatibility flag for phone.screenshot: include image.data_base64 in structured JSON in addition to MCP image content (default false)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.tap",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.swipe",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.type",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.app_launch",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.app_install",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one",
+            "minItems": 1
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "args"
+        ]
+      }
+    },
+    {
+      "tool": "phone.file_push",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.file_pull",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.scrcpy",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.maestro",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.appium",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.mobile_mcp",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "phone.artemis",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "args": [
+    "serve"
+  ],
+  "executable": "joons-files",
+  "module": "JOONS Files 261230",
+  "product": "JOONS 3.0",
+  "repository": "dbdefault/joons-files",
+  "revision": "261230",
+  "schema_version": 1,
+  "targets": [
+    "windows-x86_64",
+    "linux-x86_64"
+  ],
+  "tools": [
+    {
+      "category": "Files/Diagnostics",
+      "description": "Look up fixed helper names on this host without executing them.",
+      "id": "files.programs"
+    },
+    {
+      "category": "Files/List",
+      "description": "List a directory with eza or a plain listing fallback. A missing path is FILE_NOT_FOUND.",
+      "id": "files.list"
+    },
+    {
+      "category": "Files/Read",
+      "description": "Read text or use mode=info for SHA-256, content version and byte count. Text is capped at 200,000 Unicode scalar values. NUL in the first 1 MiB plus one lookahead byte returns BINARY_FILE. Body reads always return content, path, size_bytes, truncated and encoding_lossy. Keep version_token with executed_on and the verified path. Different files with the same content can share a token.",
+      "id": "files.read"
+    },
+    {
+      "category": "Files/Write",
+      "description": "Create a new file and parents or append to an existing file. Use an approved absolute path on the selected PC. Requires user approval. Verify with files.read.",
+      "id": "files.write",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File path"
+          },
+          "content": {
+            "type": "string",
+            "description": "Text content"
+          },
+          "mode": {
+            "type": "string",
+            "description": "create: new file and missing parents; append: existing file only"
+          },
+          "expected_version": {
+            "type": "string",
+            "description": "For append, use the latest successful write version_token for the same PC and path. If absent, read mode=info. Mismatches reject the write. After an uncertain write, verify content before retrying. Reopen the final file to verify it."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "mode"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Files/Search",
+      "description": "Search with ripgrep. Text matching is case-sensitive by default. A missing rg on the selected PC is an error. Use the default rg regex syntax, e.g. ^Chapter [0-9]+. No lookaround, backreferences or PCRE2 option. Reuse matches[].absolute_path for files.read on the same host. matches lists distinct files in this response. Display output replaces NUL separators with colons. Check stdout for text lines. A binary file matches notice alone confirms a file hit without showing the matching text.",
+      "id": "files.search"
+    },
+    {
+      "category": "Files/Search",
+      "description": "Find files by name with fd (fdfind on Debian/Ubuntu); output unchanged. Use a filename regular expression such as \\.pdf$ for PDF files instead of the shell glob *.pdf. By default fd ignores case unless the pattern includes an uppercase letter. Errors if neither is installed. Pass the folder in path and match only the basename in pattern, e.g. path=vscode with pattern=^README\\.md$.",
+      "id": "files.find"
+    },
+    {
+      "category": "Files/Disk",
+      "description": "Disk usage with dust or gdu; output unchanged. Empty or whitespace-only path is INVALID_PATH.",
+      "id": "files.du"
+    },
+    {
+      "category": "Files/Rename",
+      "description": "Rename one approved regular file in its current folder. Use an absolute source path on the selected PC and a single unused filename. No overwrite, links, directories or cross-folder moves. Confirm both paths and back up references. This does not update note links. After success verify previous_path, path and the saved file on executed_on. Requires user approval.",
+      "id": "files.rename",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Absolute original regular file path on the selected PC"
+          },
+          "new_name": {
+            "type": "string",
+            "description": "Single new filename including extension, without a path"
+          }
+        },
+        "required": [
+          "path",
+          "new_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Files/Delete",
+      "description": "Move to trash with trash-cli. Requires user approval.",
+      "id": "files.trash",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File or directory path"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Files/Write",
+      "description": "Find-and-replace in one file with sd. Get user approval before editing. In replacement, sd expands $1 for the first capture. Use $$ for a literal dollar sign.",
+      "id": "files.replace",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "find": {
+            "type": "string",
+            "description": "Text or pattern to find"
+          },
+          "replacement": {
+            "type": "string",
+            "description": "sd expands capture references such as $1. Use $$ for a literal dollar sign. Review the diff after an approved change."
+          },
+          "path": {
+            "type": "string",
+            "description": "File path"
+          }
+        },
+        "required": [
+          "find",
+          "replacement",
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Files/Compare",
+      "description": "Structural diff with difftastic; output unchanged. A difference is a normal result in stdout with exit_code 0, not an error.",
+      "id": "files.diff"
+    },
+    {
+      "category": "Files/Disk",
+      "description": "Find duplicate files with czkawka (windows_czkawka_cli on Windows); output unchanged. A missing path is FILE_NOT_FOUND. Exit code 11 means duplicates found, a normal result. Czkawka ignores files under 8 KiB by default.",
+      "id": "files.dupes"
+    },
+    {
+      "category": "Files/Copy",
+      "description": "Copy with rclone copy, never sync. Different same-name files may be updated. Get user approval for the destination and any overwrite before copying. Use a new destination for new files only.",
+      "id": "files.copy",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Source path or remote"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Destination path or remote"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Files/Archive",
+      "description": "List with 7-Zip (mode=list) or compress with zstd. Get user approval before mode=compress.",
+      "id": "files.archive",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Archive or file path"
+          },
+          "mode": {
+            "type": "string",
+            "description": "list or compress"
+          }
+        },
+        "required": [
+          "path",
+          "mode"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "transport": "stdio"
+}

@@ -1,0 +1,215 @@
+{
+  "product": "JOONS 3.0",
+  "module": "JOONS Developer 261230",
+  "revision": "261230",
+  "transport": "stdio",
+  "executable": "joons-developer",
+  "args": [
+    "serve"
+  ],
+  "tools": [
+    {
+      "id": "developer.context7_resolve",
+      "category": "Development/Documentation",
+      "description": "Resolve public library names to Context7 IDs anonymously. Never send sensitive queries."
+    },
+    {
+      "id": "developer.context7_docs",
+      "category": "Development/Documentation",
+      "description": "Query public Context7 docs by libraryId anonymously, with optional language/version. Never send sensitive queries."
+    },
+    {
+      "id": "developer.info",
+      "category": "Development/Environment",
+      "description": "Read the revision, build commit and platform."
+    },
+    {
+      "id": "developer.check",
+      "category": "Development/MCP",
+      "description": "Run the bundled example MCP contract check (tool, schema, result). Does not check installed external programs."
+    },
+    {
+      "id": "developer.serena",
+      "category": "Development/Code",
+      "description": "Probe external Serena MCP semantic code tools (find references, rename)."
+    },
+    {
+      "id": "developer.guide",
+      "category": "Development/Planning",
+      "description": "Read the grill-me planning guide before medium-or-larger work."
+    },
+    {
+      "id": "developer.generate",
+      "category": "Development/Scaffold",
+      "description": "Scaffold a new module from a template with cargo-generate. Writes files; approval required.",
+      "metadata_only": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "id": "developer.forecall",
+      "category": "Development/Quality",
+      "description": "Score MCP tool descriptions with Forecall CLI. Read-only."
+    },
+    {
+      "id": "developer.promptfoo",
+      "category": "Development/Quality",
+      "description": "Measure tool-choice accuracy with promptfoo eval. Approval required.",
+      "metadata_only": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "id": "developer.prek",
+      "category": "Development/Quality",
+      "description": "Run pre-commit hooks with prek. Approval required.",
+      "metadata_only": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "id": "developer.just",
+      "category": "Development/Tasks",
+      "description": "Run just recipes in a trusted project. May execute code and modify files.",
+      "metadata_only": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "id": "developer.nextest",
+      "category": "Development/Test",
+      "description": "Run Rust tests with cargo-nextest. Approval required.",
+      "metadata_only": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "id": "developer.deny",
+      "category": "Development/Quality",
+      "description": "Check dependency licenses and advisories with cargo-deny. Project sources are read-only, though upstream cargo-deny check may download advisory DBs or update caches unless offline flags are passed."
+    },
+    {
+      "id": "developer.mergiraf_solve",
+      "category": "Development/Code",
+      "description": "Run Mergiraf solve on one conflicted file. Writes the file in place; approval required.",
+      "metadata_only": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": { "description": "Path to the conflicted file.", "type": "string" },
+          "cwd": { "default": null, "description": "Working directory for the program.", "type": ["string", "null"] },
+          "keep_backup": { "default": false, "description": "Keep an .orig backup of the conflicted file.", "type": "boolean" }
+        },
+        "required": ["path"],
+        "type": "object"
+      }
+    }
+  ],
+  "schema_version": 1,
+  "repository": "dbdefault/joons-developer",
+  "targets": [
+    "windows-x86_64",
+    "linux-x86_64"
+  ]
+}

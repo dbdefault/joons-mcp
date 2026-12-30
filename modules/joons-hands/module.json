@@ -1,0 +1,534 @@
+{
+  "args": [
+    "serve"
+  ],
+  "executable": "joons-hands",
+  "module": "JOONS Hands 261218",
+  "product": "JOONS 3.0",
+  "repository": "dbdefault/joons-hands",
+  "revision": "261218",
+  "schema_version": 1,
+  "targets": [
+    "windows-x86_64",
+    "linux-x86_64"
+  ],
+  "tools": [
+    {
+      "category": "Hands/Computer",
+      "description": "Cua background computer control.",
+      "id": "hands.cua",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Computer",
+      "description": "OpenDive desktop control.",
+      "id": "hands.opendive",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Computer",
+      "description": "Agent-S desktop GUI agent.",
+      "id": "hands.agent_s",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Computer",
+      "description": "Windows-MCP UI automation.",
+      "id": "hands.windows_mcp",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Computer",
+      "description": "NexusWindows UI automation.",
+      "id": "hands.nexus",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Browser",
+      "description": "Playwright MCP browser control (requires @playwright/mcp installed).",
+      "id": "browser.playwright_mcp",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Browser",
+      "description": "Chrome DevTools MCP.",
+      "id": "browser.devtools_mcp",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Browser",
+      "description": "Browser control via Aside. Use repl for direct control. Plain text defaults to delegated exec.",
+      "id": "browser.aside",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Browser",
+      "description": "Browser Use agent.",
+      "id": "browser.browser_use",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Browser",
+      "description": "Stagehand browser SDK.",
+      "id": "browser.stagehand",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Browser",
+      "description": "Skyvern browser RPA.",
+      "id": "browser.skyvern",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Browser",
+      "description": "Nanobrowser in-Chrome agent.",
+      "id": "browser.nanobrowser",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Headless",
+      "description": "Lightpanda runs one command and waits for exit. Use fetch for page output. A long-running serve command cannot return a reusable CDP session through this tool.",
+      "id": "browser.lightpanda",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Headless",
+      "description": "Steel Browser API.",
+      "id": "browser.steel",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Headless",
+      "description": "Playwright headless CLI (requires playwright plus playwright install browsers).",
+      "id": "browser.playwright_headless",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "ShareX can save or share a screenshot using configured tasks. Confirm the destination and obtain approval.",
+      "id": "screen.sharex",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "Flameshot can save a screenshot. Confirm the destination and obtain approval.",
+      "id": "screen.flameshot",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "grim screenshot. May save a file. Confirm the destination and obtain approval.",
+      "id": "screen.grim",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "scrot screenshot. May save a file. Confirm the destination and obtain approval.",
+      "id": "screen.scrot",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "maim screenshot. May save a file. Confirm the destination and obtain approval.",
+      "id": "screen.maim",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "shot-scraper can save a page screenshot. Confirm the output path and obtain approval.",
+      "id": "screen.shot_scraper",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "Playwright CLI screenshot writes to the requested output path. Obtain approval before saving.",
+      "id": "screen.playwright",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Hands/Screenshot",
+      "description": "Screen capture requires an external xcap CLI.",
+      "id": "screen.xcap"
+    },
+    {
+      "category": "Hands/Computer",
+      "id": "hands.programs",
+      "description": "Check all fixed Hands program names and configured overrides on this PC without launching them. A found file does not guarantee a usable desktop, browser, driver or account. No paths or environment values are returned."
+    }
+  ],
+  "transport": "stdio"
+}

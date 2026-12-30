@@ -1,0 +1,311 @@
+{
+  "args": [
+    "serve"
+  ],
+  "executable": "joons-search",
+  "module": "JOONS Search 261220",
+  "product": "JOONS 3.0",
+  "repository": "dbdefault/joons-search",
+  "revision": "261220",
+  "schema_version": 1,
+  "targets": [
+    "windows-x86_64",
+    "linux-x86_64"
+  ],
+  "tools": [
+    {
+      "category": "Search/Guide",
+      "description": "Use fetch.extract for articles and search.web for regional search. Check exits, failed attempts and partial results.",
+      "id": "search.guide"
+    },
+    {
+      "category": "Search/Fetch",
+      "description": "Extract a public URL with the existing direct worker. Chinese domains including WeChat prefer Shanghai.",
+      "id": "fetch.extract"
+    },
+    {
+      "category": "Search/Web",
+      "description": "Route SearXNG queries using measured exits and bounded fallback. Check engine_status and source_checks for reported engine errors and GitHub title conflicts.",
+      "id": "search.web"
+    },
+    {
+      "category": "Search/Academic",
+      "description": "Search Semantic Scholar paper metadata with a host-managed key. Use only for approved purposes.",
+      "id": "search.semantic_scholar"
+    },
+    {
+      "category": "Search/Academic",
+      "description": "Search OpenAlex works with the public keyless allowance. No paid fallback.",
+      "id": "search.openalex"
+    },
+    {
+      "category": "Search/Academic",
+      "description": "Search Crossref works for bibliographic and DOI metadata using only the public pool.",
+      "id": "search.crossref"
+    },
+    {
+      "category": "Search/Apify",
+      "description": "Show Apify Free credits, outstanding holds and remaining JOONS monthly budget on Seattle. No Actor run.",
+      "id": "search.apify_credits"
+    },
+    {
+      "category": "Search/Apify",
+      "description": "Start one capped Apify public Google search or Instagram hashtag job on Seattle. Approval required.",
+      "id": "search.apify",
+      "metadata_only": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 1,
+            "description": "Instagram posts per hashtag. Google permits one page only.",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "description": "Single public search phrase for Google, or one Instagram hashtag. No URLs, credentials or private text.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "request_id": {
+            "description": "Unique non-secret ID for this job. Reuse it for result lookup, never resubmit a timed-out job.",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "google",
+              "instagram_hashtag"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "source",
+          "query"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "category": "Search/Apify",
+      "description": "Check one JOONS Apify job by request_id and read its results without starting another run.",
+      "id": "search.apify_result"
+    },
+    {
+      "category": "Search/Offers",
+      "description": "Search Perq public offers via system curl; read-only.",
+      "id": "search.perq"
+    },
+    {
+      "category": "Search/CN",
+      "description": "Query Shanghai SearXNG (China IP), raw JSON.",
+      "id": "search.searxng_cn"
+    },
+    {
+      "category": "Search/Global",
+      "description": "Query Seattle, Frankfurt or explicitly configured local Tokyo SearXNG and return raw JSON.",
+      "id": "search.searxng_global"
+    },
+    {
+      "category": "Search/SERP",
+      "description": "Query self-hosted openserp, raw result. Requires OPENSERP_URL; unset is NOT_CONFIGURED.",
+      "id": "search.openserp"
+    },
+    {
+      "category": "Search/Browser",
+      "description": "Invoke one-search-mcp local Chromium search.",
+      "id": "search.one_search"
+    },
+    {
+      "category": "Fetch/Extract",
+      "description": "Extract page Markdown with Trafilatura CLI.",
+      "id": "fetch.trafilatura"
+    },
+    {
+      "category": "Fetch/Extract",
+      "description": "Scrape JS-heavy page via self-hosted Firecrawl. Requires FIRECRAWL_URL; unset is NOT_CONFIGURED.",
+      "id": "fetch.firecrawl",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string", "description": "Target URL to scrape or crawl."},
+          "mode": {"type": "string", "description": "Endpoint mode: 'scrape' (default) or 'crawl'."}
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "category": "Fetch/Extract",
+      "description": "Convert URL to Markdown via self-hosted jina reader. Requires JINA_READER_URL (host 8083, not SearXNG 8081); unset is NOT_CONFIGURED.",
+      "id": "fetch.jina"
+    },
+    {
+      "category": "Fetch/Crawl",
+      "description": "Crawl dynamic pages via self-hosted Crawl4AI. Requires CRAWL4AI_URL; unset is NOT_CONFIGURED.",
+      "id": "fetch.crawl4ai",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string", "description": "Target URL to crawl."},
+          "endpoint": {"type": "string", "description": "Optional API path (default '/crawl')."}
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "category": "Fetch/Extract",
+      "description": "Fetch protected pages via Scrapling CLI.",
+      "id": "fetch.scrapling"
+    },
+    {
+      "category": "Feed",
+      "description": "Fetch raw feed via self-hosted RSSHub. Requires RSSHUB_URL; unset is NOT_CONFIGURED.",
+      "id": "feed.rsshub"
+    },
+    {
+      "category": "Feed",
+      "description": "Horizon news briefings and history on Seattle. Run requires approval.",
+      "id": "feed.horizon",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object", "required": ["action"],
+        "properties": {
+          "action":{"type":"string","enum":["status","run","fetch","search"]},
+          "profile":{"type":"string","enum":["ai","joons","petro","china","business"],"default":"ai"},
+          "language":{"type":"string","enum":["ko","en","zh"],"default":"ko"},
+          "query":{"type":"string","description":"Required text for search; optional run ID for fetch (latest by default)."}
+        }
+      }
+    },
+    {
+      "category": "CN/WeChat",
+      "description": "Call wechat-download-api. Requires user approval.",
+      "id": "cn.wechat",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "API path starting with '/' (passed verbatim to WECHAT_API_URL)."
+          },
+          "method": {
+            "type": "string",
+            "description": "Optional HTTP method: GET (default) or POST."
+          },
+          "body": {
+            "type": "string",
+            "description": "Optional raw JSON request body for POST."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "category": "Watch",
+      "description": "Call changedetection.io API. Requires user approval.",
+      "id": "watch.changedetection",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "API path starting with '/', e.g. '/api/v1/watch'."
+          },
+          "method": {
+            "type": "string",
+            "description": "Optional HTTP method: GET (default) or POST."
+          },
+          "body": {
+            "type": "string",
+            "description": "Optional raw JSON payload for POST."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "category": "Archive",
+      "description": "ArchiveBox CLI add/list/status. Requires user approval.",
+      "id": "archive.archivebox",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Required CLI action. Use 'add' with a URL, 'list', or 'status'."
+          },
+          "url": {
+            "type": "string",
+            "description": "Target URL when action is 'add'."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "category": "Media",
+      "description": "Video metadata/subtitles via yt-dlp, no download.",
+      "id": "media.ytdlp"
+    },
+    {
+      "category": "Download",
+      "description": "Forward aria2 JSON-RPC. Requires user approval.",
+      "id": "download.aria2",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "description": "Allowed aria2 JSON-RPC method, e.g. 'aria2.addUri', 'aria2.getGlobalStat', 'aria2.tellActive'. Unknown methods are rejected."
+          },
+          "params_json": {
+            "type": "string",
+            "description": "Optional raw JSON array string for RPC params (default '[]')."
+          }
+        },
+        "required": [
+          "method"
+        ]
+      }
+    },
+    {
+      "category": "Download",
+      "description": "gallery-dl inspect or download. Requires user approval.",
+      "id": "download.gallery_dl",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Target gallery URL."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Mode: 'dump_json' (default, --dump-json) or 'download'."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    }
+  ],
+  "transport": "stdio"
+}

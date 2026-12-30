@@ -1,0 +1,341 @@
+{
+  "args": [
+    "serve"
+  ],
+  "executable": "joons-phone",
+  "module": "JOONS Phone 261218",
+  "product": "JOONS 3.0",
+  "repository": "dbdefault/joons-phone",
+  "revision": "261218",
+  "schema_version": 1,
+  "targets": [
+    "windows-x86_64",
+    "linux-x86_64"
+  ],
+  "tools": [
+    {
+      "category": "Phone",
+      "description": "List Android devices connected to this host (adb devices -l). The result names the executing host. Without confirm=true only the local server is probed. A reply does not guarantee compatibility. Obtain approval for a possible adb start or restart before using confirm=true. adb_server_not_running and adb_server_unknown are not zero-device results.",
+      "id": "phone.list"
+    },
+    {
+      "category": "Phone",
+      "description": "Phone battery/status on this host via adb shell dumpsys battery. The result names the executing host. Without confirm=true only the local server is probed. A reply does not guarantee compatibility. Obtain approval for a possible adb start or restart before using confirm=true.",
+      "id": "phone.status"
+    },
+    {
+      "category": "Phone",
+      "description": "Capture phone screen via adb, with an optional serial selector. Returns PNG image content. Pass include_base64_in_json=true to also include the PNG in structured JSON. Without confirm=true only the local server is probed. A reply does not guarantee compatibility. Obtain approval for a possible adb start or restart before using confirm=true.",
+      "id": "phone.screenshot"
+    },
+    {
+      "category": "Phone",
+      "description": "Tap a point on the selected device. Pass coordinates as strings in args, for example [\"100\",\"200\"]. Approval required.",
+      "id": "phone.tap",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Swipe on the selected device. Pass x1, y1, x2, y2 and optional duration in ms as strings in args, for example [\"100\",\"500\",\"100\",\"200\",\"300\"]. Approval required.",
+      "id": "phone.swipe",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Use ADB input text for non-sensitive text. Non-ASCII input may be dropped. The reply masks args. Approval required.",
+      "id": "phone.type",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Launch app package via adb monkey. Approval required.",
+      "id": "phone.app_launch",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Install an APK using adb install. Pass args with the APK path on the selected target PC. Approval required.",
+      "id": "phone.app_install",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one",
+            "minItems": 1
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "args"
+        ]
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Push file to phone via adb push. Approval required.",
+      "id": "phone.file_push",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Pull file from phone via adb pull onto the selected target PC. Supply both remote source and local destination paths. Approval required.",
+      "id": "phone.file_pull",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "serial": {
+            "type": "string",
+            "description": "Optional ADB device serial selector (from phone.list) passed as adb -s <serial> before the subcommand"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Mirror/control phone screen with scrcpy. Choose a device with --serial in scrcpy args. This opens a window on the target PC. Approval required.",
+      "id": "phone.scrcpy",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Run a short Maestro command. The wrapper stops waiting after 60 seconds. A timeout leaves the test result unknown. Approval required.",
+      "id": "phone.maestro",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Run a finite Appium command with a 60-second deadline. No persistent server address or session is returned. Approval required.",
+      "id": "phone.appium",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Run a finite mobile-mcp command with stdin closed and a 60-second deadline. Set JOONS_PHONE_MOBILE_MCP_CMD to the installed executable. This wrapper cannot maintain an MCP session. Approval required.",
+      "id": "phone.mobile_mcp",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Phone",
+      "description": "Google ARTEMIS / JOONS phone app registry bridge. Approval required.",
+      "id": "phone.artemis",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the pure program, one by one"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "User approval for state-changing tools; read-only adb commands need explicit consent for a possible server start or restart. Without consent, only the local server is probed"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "transport": "stdio"
+}

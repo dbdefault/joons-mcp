@@ -1,0 +1,215 @@
+{
+  "name": "joons-mcp",
+  "version": "3.0-261230",
+  "license": "MIT",
+  "repository": "https://github.com/dbdefault/joons-mcp",
+  "module_count": 16,
+  "modules": [
+    {
+      "name": "joons-gateway",
+      "category": "core",
+      "tag": "261230-ab8ff9a",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "JOONS 3.0 MCP control plane, HTTP/stdio gateway, multi-PC target_pc router, and web bridge",
+      "repo": "https://github.com/dbdefault/joons-gateway",
+      "release_url": "https://github.com/dbdefault/joons-gateway/releases/tag/261230-ab8ff9a",
+      "path": "modules/joons-gateway"
+    },
+    {
+      "name": "joons-search",
+      "category": "search",
+      "tag": "261230-37fd8c6",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Web/academic/China search, page extraction, RSS/Horizon feeds, archiving, and media download",
+      "repo": "https://github.com/dbdefault/joons-search",
+      "release_url": "https://github.com/dbdefault/joons-search/releases/tag/261230-37fd8c6",
+      "path": "modules/joons-search"
+    },
+    {
+      "name": "joons-files",
+      "category": "files",
+      "tag": "261230-80d4eba",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Cross-platform filesystem read, write, search, diff, duplicate scan, archive, and rclone copy",
+      "repo": "https://github.com/dbdefault/joons-files",
+      "release_url": "https://github.com/dbdefault/joons-files/releases/tag/261230-80d4eba",
+      "path": "modules/joons-files"
+    },
+    {
+      "name": "joons-arke",
+      "category": "files",
+      "tag": "261230-d82e2c9",
+      "platforms": [
+        "windows"
+      ],
+      "summary": "Arke file manager JSON API wrapper for inspecting and controlling open file manager tabs",
+      "repo": "https://github.com/dbdefault/joons-arke",
+      "release_url": "https://github.com/dbdefault/joons-arke/releases/tag/261230-d82e2c9",
+      "path": "modules/joons-arke"
+    },
+    {
+      "name": "joons-obsidian",
+      "category": "obsidian",
+      "tag": "261230-96ae81b",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Obsidian vault listing, ripgrep/CLI/REST/Omnisearch search, Markdown standardization, and wiki writing",
+      "repo": "https://github.com/dbdefault/joons-obsidian",
+      "release_url": "https://github.com/dbdefault/joons-obsidian/releases/tag/261230-96ae81b",
+      "path": "modules/joons-obsidian"
+    },
+    {
+      "name": "joons-pim",
+      "category": "pim",
+      "tag": "261230-2a4738c",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Personal Information Management MCP module for Notion, Google Keep, and Google Tasks",
+      "repo": "https://github.com/dbdefault/joons-pim",
+      "release_url": "https://github.com/dbdefault/joons-pim/releases/tag/261230-2a4738c",
+      "path": "modules/joons-pim"
+    },
+    {
+      "name": "joons-developer",
+      "category": "developer",
+      "tag": "261230-c49f8fe",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Developer tooling suite wrapping nextest, deny, prek, just, serena, context7, promptfoo, and mergiraf",
+      "repo": "https://github.com/dbdefault/joons-developer",
+      "release_url": "https://github.com/dbdefault/joons-developer/releases/tag/261230-c49f8fe",
+      "path": "modules/joons-developer"
+    },
+    {
+      "name": "joons-exec",
+      "category": "developer",
+      "tag": "261230-af15440",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Minimal command execution, PATH lookup, and environment inspection module",
+      "repo": "https://github.com/dbdefault/joons-exec",
+      "release_url": "https://github.com/dbdefault/joons-exec/releases/tag/261230-af15440",
+      "path": "modules/joons-exec"
+    },
+    {
+      "name": "joons-hands",
+      "category": "desktop",
+      "tag": "261230-1a08903",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Desktop GUI automation, browser automation wrappers, and cross-platform screenshot capture",
+      "repo": "https://github.com/dbdefault/joons-hands",
+      "release_url": "https://github.com/dbdefault/joons-hands/releases/tag/261230-1a08903",
+      "path": "modules/joons-hands"
+    },
+    {
+      "name": "joons-mpv",
+      "category": "desktop",
+      "tag": "261230-3f8ca69",
+      "platforms": [
+        "windows"
+      ],
+      "summary": "Desktop media playback via mpv IPC and image/video viewing via Rust Image Viewer (Vivi desktop media category)",
+      "repo": "https://github.com/dbdefault/joons-mpv",
+      "release_url": "https://github.com/dbdefault/joons-mpv/releases/tag/261230-3f8ca69",
+      "path": "modules/joons-mpv"
+    },
+    {
+      "name": "joons-phone",
+      "category": "mobile",
+      "tag": "261230-8bd7f2a",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Android device automation via ADB, scrcpy, Maestro, Appium, and Mobile MCP",
+      "repo": "https://github.com/dbdefault/joons-phone",
+      "release_url": "https://github.com/dbdefault/joons-phone/releases/tag/261230-8bd7f2a",
+      "path": "modules/joons-phone"
+    },
+    {
+      "name": "joons-link",
+      "category": "mobile",
+      "tag": "261230-acedf43",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Companion phone bridge for notifications, SMS, calls, contacts, files, location, and health steps",
+      "repo": "https://github.com/dbdefault/joons-link",
+      "release_url": "https://github.com/dbdefault/joons-link/releases/tag/261230-acedf43",
+      "path": "modules/joons-link"
+    },
+    {
+      "name": "joons-check",
+      "category": "ops",
+      "tag": "261230-ab765b8",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Fleet health, host status, public IP/exit-zone verification, and Argus telemetry queries",
+      "repo": "https://github.com/dbdefault/joons-check",
+      "release_url": "https://github.com/dbdefault/joons-check/releases/tag/261230-ab765b8",
+      "path": "modules/joons-check"
+    },
+    {
+      "name": "joons-deploy",
+      "category": "ops",
+      "tag": "261230-1dd8b3a",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Fleet version inventory and dry-run/staged deployment planning across managed hosts",
+      "repo": "https://github.com/dbdefault/joons-deploy",
+      "release_url": "https://github.com/dbdefault/joons-deploy/releases/tag/261230-1dd8b3a",
+      "path": "modules/joons-deploy"
+    },
+    {
+      "name": "joons-release",
+      "category": "ops",
+      "tag": "261230-817ed7d",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Release build verification, artifact integrity checks, and activation metadata",
+      "repo": "https://github.com/dbdefault/joons-release",
+      "release_url": "https://github.com/dbdefault/joons-release/releases/tag/261230-817ed7d",
+      "path": "modules/joons-release"
+    },
+    {
+      "name": "joons-vpn",
+      "category": "ops",
+      "tag": "261230-1b5a0d1",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "VPN tunnel status, exit-node verification, and controlled VPN toggle operations",
+      "repo": "https://github.com/dbdefault/joons-vpn",
+      "release_url": "https://github.com/dbdefault/joons-vpn/releases/tag/261230-1b5a0d1",
+      "path": "modules/joons-vpn"
+    }
+  ]
+}

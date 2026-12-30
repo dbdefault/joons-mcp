@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "args": [
+    "serve"
+  ],
+  "contracts": [
+    {
+      "tool": "developer.context7_resolve",
+      "arguments": {"libraryName": "React", "query": "useState basic example"},
+      "output_schema": {
+        "type": "object",
+        "required": ["ok", "probe", "endpoint", "upstream_tool", "result"],
+        "properties": {
+          "ok": {"const": true},
+          "probe": {"const": true},
+          "endpoint": {"const": "https://mcp.context7.com/mcp"},
+          "upstream_tool": {"const": "resolve-library-id"},
+          "result": {"type": "object", "required": ["content", "structuredContent"]}
+        }
+      }
+    },
+    {
+      "tool": "developer.context7_docs",
+      "arguments": {"libraryId": "/facebook/react", "query": "useState basic example"},
+      "output_schema": {
+        "type": "object",
+        "required": ["ok", "probe", "endpoint", "upstream_tool", "result"],
+        "properties": {
+          "ok": {"const": true},
+          "probe": {"const": true},
+          "endpoint": {"const": "https://mcp.context7.com/mcp"},
+          "upstream_tool": {"const": "query-docs"},
+          "result": {"type": "object", "required": ["content", "structuredContent"]}
+        }
+      }
+    },
+    {
+      "tool": "developer.info",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "product",
+          "revision",
+          "commit",
+          "os",
+          "arch",
+          "sample_present"
+        ],
+        "properties": {
+          "product": {
+            "const": "JOONS 3.0"
+          },
+          "revision": {
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "sample_present": {
+            "const": true
+          },
+          "commit": {
+            "pattern": "^[0-9a-f]{40}$",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "tool": "developer.check",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "code"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "code": {
+            "const": "OK"
+          }
+        }
+      }
+    },
+    {
+      "tool": "developer.serena",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "program",
+          "tool_count"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "program": {
+            "const": "serena"
+          },
+          "tool_count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "tool": "developer.guide",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "guide",
+          "text"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "guide": {
+            "const": "grill-me"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 200
+          }
+        }
+      }
+    },
+    {
+      "tool": "developer.generate",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "tool": "developer.forecall",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "program"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "program": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "tool": "developer.promptfoo",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "tool": "developer.prek",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "tool": "developer.just",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "tool": "developer.nextest",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "Arguments passed to the program unchanged, one argv entry each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "default": null,
+            "description": "Working directory for the program.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "tool": "developer.mergiraf_solve",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": { "description": "Path to the conflicted file.", "type": "string" },
+          "cwd": { "default": null, "description": "Working directory for the program.", "type": ["string", "null"] },
+          "keep_backup": { "default": false, "description": "Keep an .orig backup of the conflicted file.", "type": "boolean" }
+        },
+        "required": ["path"],
+        "type": "object"
+      }
+    },
+    {
+      "tool": "developer.deny",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "program"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "program": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

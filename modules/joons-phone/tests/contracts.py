@@ -1,0 +1,127 @@
+"""Check every Phone MCP input contract without invoking device programs."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = Path(os.environ.get("PHONE_TEST_BINARY", ROOT / "target" / "release" / ("joons-phone.exe" if os.name == "nt" else "joons-phone")))
+SERIAL_TOOLS = {
+    "phone.status", "phone.screenshot", "phone.tap", "phone.swipe",
+    "phone.type", "phone.app_launch", "phone.app_install", "phone.file_push",
+    "phone.file_pull",
+}
+
+
+def check(directory, port=None):
+    # Replace adb with the interpreter. Only a local script named "shell"
+    # receives the "input text" fixture, and no device is connected.
+    env = dict(os.environ, JOONS_CONTRACT_PROBE="1", JOONS_PHONE_ADB_CMD=sys.executable)
+    if port is not None:
+        env.pop("ADB_SERVER_SOCKET", None)
+        env.update(JOONS_CONTRACT_PROBE="0", ANDROID_ADB_SERVER_ADDRESS="other.invalid",
+                   ANDROID_ADB_SERVER_PORT=str(port))
+    (Path(directory) / "shell").write_text(
+        "import sys\nassert sys.argv[1:] == ['input', 'text', 'synthetic-text']\nprint('received')\n",
+        encoding="utf-8")
+    with subprocess.Popen([BINARY, "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          encoding="utf-8", env=env, cwd=directory) as proc:
+        request_id = 0
+
+        def rpc(method, params, notification=False):
+            nonlocal request_id
+            message = {"jsonrpc": "2.0", "method": method, "params": params}
+            if not notification:
+                request_id += 1
+                message["id"] = request_id
+            proc.stdin.write(json.dumps(message) + "\n")
+            proc.stdin.flush()
+            if not notification:
+                response = json.loads(proc.stdout.readline())
+                assert response["id"] == request_id, response
+                return response
+
+        try:
+            rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                               "clientInfo": {"name": "phone-contracts", "version": "1"}})
+            rpc("notifications/initialized", {}, notification=True)
+            if port is not None:
+                for name in ("phone.list", "phone.status", "phone.screenshot"):
+                    response = rpc("tools/call", {"name": name, "arguments": {}})
+                    payload = response["result"]["structuredContent"]
+                    assert payload["status"] == "adb_server_unknown", payload["status"]
+                    assert payload["adb_server"]["probe_state"] == "unsupported_socket", payload["adb_server"]["probe_state"]
+                    assert payload["adb_server"]["address"] is None
+                    assert "other.invalid" not in json.dumps(response)
+                return
+            catalog = rpc("tools/list", {})["result"]["tools"]
+            manifest = {t["id"]: t for t in json.loads((ROOT / "module.json").read_text())["tools"]}
+            contracts = {t["tool"]: t for t in json.loads((ROOT / "phone.contract.json").read_text())["contracts"]}
+            assert len(catalog) == len(manifest) == len(contracts) == 15
+            for tool in catalog:
+                name = tool["name"]
+                props = {"args", "confirm"}
+                if name in SERIAL_TOOLS:
+                    props.add("serial")
+                if name == "phone.screenshot":
+                    props.add("include_base64_in_json")
+                schema = tool["inputSchema"]
+                assert set(schema["properties"]) == props, name
+                if "input_schema" in manifest[name]:
+                    assert schema == manifest[name]["input_schema"], name
+                assert schema == contracts[name]["schema"], name
+
+                def call(arguments):
+                    return rpc("tools/call", {"name": name, "arguments": arguments})
+
+                for key, value in [("serial", "TEST-1"), ("include_base64_in_json", False),
+                                   ("extra", True), ("confirm", "true"), ("args", None),
+                                   ("serial", None), ("include_base64_in_json", "yes")]:
+                    if (key, value) in [("serial", "TEST-1"), ("include_base64_in_json", False)] and key in props:
+                        continue
+                    error = call({key: value})["error"]
+                    assert error["code"] == -32602 and key in error["message"], (name, key, error)
+                if name == "phone.type":
+                    response = call({"args": ["synthetic-text"], "confirm": True})
+                    payload = response["result"]["structuredContent"]
+                    assert payload["exit_code"] == 0 and payload["stdout"].strip() == "received"
+                    assert payload["args"] == ["[redacted]"]
+                    assert "synthetic-text" not in json.dumps(response)
+                if name == "phone.app_install":
+                    assert schema.get("required") == ["args"]
+                    assert schema["properties"]["args"]["minItems"] == 1
+                    for inputs in ({}, {"args": []}, {"args": [" "]}):
+                        result = call({**inputs, "confirm": True})
+                        assert result["error"]["code"] == -32602
+                arguments = {"serial": "TEST-1"} if "serial" in props else {}
+                if name == "phone.screenshot":
+                    arguments["include_base64_in_json"] = True
+                response = call(arguments)
+                if manifest[name].get("metadata_only"):
+                    assert "APPROVAL_REQUIRED" in response["error"]["message"], name
+                else:
+                    assert response["result"]["structuredContent"]["probe"] is True, name
+        finally:
+            proc.stdin.close()
+            proc.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp, socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        check(tmp)
+        check(tmp, listener.getsockname()[1])
+        listener.settimeout(0.1)
+        try:
+            conn, _ = listener.accept()
+        except socket.timeout:
+            pass
+        else:
+            conn.close()
+            raise AssertionError("a remote adb address must not probe a local port")
+    print("15 tool schemas and valid/invalid MCP calls passed")

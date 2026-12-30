@@ -1,0 +1,164 @@
+{
+  "args": [
+    "serve"
+  ],
+  "executable": "joons-obsidian",
+  "module": "JOONS Obsidian 261220",
+  "product": "JOONS 3.0",
+  "repository": "dbdefault/joons-obsidian",
+  "revision": "261220",
+  "schema_version": 1,
+  "targets": [
+    "windows-x86_64",
+    "linux-x86_64"
+  ],
+  "tools": [
+    {
+      "category": "Obsidian/Diagnostics",
+      "description": "Look up fixed helper names on this host without executing them.",
+      "id": "notes.programs"
+    },
+    {
+      "category": "Obsidian/Guide",
+      "description": "Official Obsidian skill guides (7 skills, MIT).",
+      "id": "notes.guide"
+    },
+    {
+      "category": "Obsidian/Vault",
+      "description": "List registered filesystem vault names on this host without paths or access checks.",
+      "id": "notes.vaults"
+    },
+    {
+      "category": "Obsidian/Search",
+      "description": "Optional Omnisearch plugin search on the selected PC. Unreachable plugin returns NOT_CONFIGURED. limit defaults to 100 and is capped at 500.",
+      "id": "notes.search_omnisearch"
+    },
+    {
+      "category": "Obsidian/Search",
+      "description": "Obsidian CLI search on a PC with the app running, CLI on PATH and a configured app vault. format is text or json; limit is 1-500 and defaults to 100. Invalid values return INVALID_ARGUMENT.",
+      "id": "notes.search_cli"
+    },
+    {
+      "category": "Obsidian/Search",
+      "description": "Optional Local REST API search. Missing JOONS_OBSIDIAN_REST_KEY or an unreachable plugin returns NOT_CONFIGURED. limit defaults to 100 and is capped at 500.",
+      "id": "notes.search_rest"
+    },
+    {
+      "category": "Obsidian/Search",
+      "description": "Search an existing absolute or registered vault with ripgrep. Each page holds at most 32768 bytes of raw ripgrep output. Reuse vault and matches[].relative_path for notes.read.",
+      "id": "notes.search_rg"
+    },
+    {
+      "category": "Obsidian/Read",
+      "description": "Read a relative note path from an existing absolute or registered vault. Full reads include sha256 and version_token. Keep executed_on as target_pc. On Linux use a relative path such as vscode/README.md and check separators before creating a missing note.",
+      "id": "notes.read"
+    },
+    {
+      "category": "Obsidian/Write",
+      "description": "Create a new note and parents inside an existing vault or append to an existing note. Requires user approval. For append use expected_version from the latest full read, verified create or guarded append. Verify with notes.read.",
+      "id": "notes.write",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string",
+            "description": "Vault folder path"
+          },
+          "path": {
+            "type": "string",
+            "description": "Note path inside vault"
+          },
+          "content": {
+            "type": "string",
+            "description": "Markdown content"
+          },
+          "mode": {
+            "type": "string",
+            "description": "create: new file and missing parents; append: existing file only"
+          },
+          "expected_version": {
+            "type": "string",
+            "description": "Optional for append only. Use the latest sha256: version_token for this PC, vault and path. A mismatch writes nothing."
+          }
+        },
+        "required": [
+          "vault",
+          "path",
+          "content",
+          "mode"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Obsidian/List",
+      "description": "List Markdown notes in a vault folder. Results are unsorted and include the vault actually listed. stdout is capped at 200000 characters. Use wiki.sources for original sources in path order.",
+      "id": "notes.list"
+    },
+    {
+      "category": "Obsidian/Links",
+      "description": "Wikilink targets and broken ones. Returns broken_count and a page of broken_targets with truncated and next_offset. Default page size 200, maximum 500.",
+      "id": "notes.links"
+    },
+    {
+      "category": "Obsidian/Wiki",
+      "description": "Source notes for wiki digest, at most 500 per page. Invalid offsets return INVALID_ARGUMENT with the allowed range. Read the note to verify titles.",
+      "id": "wiki.sources"
+    },
+    {
+      "category": "Obsidian/Wiki",
+      "description": "Create a wiki page. Requires user approval.",
+      "id": "wiki.write",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string",
+            "description": "Vault folder path"
+          },
+          "path": {
+            "type": "string",
+            "description": "Wiki page path inside vault"
+          },
+          "content": {
+            "type": "string",
+            "description": "Markdown content"
+          }
+        },
+        "required": [
+          "vault",
+          "path",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Obsidian/Standardize",
+      "description": "Standardized copy, original preserved. Requires user approval.",
+      "id": "notes.standardize",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "vault": {
+            "type": "string",
+            "description": "Vault folder path"
+          },
+          "path": {
+            "type": "string",
+            "description": "Note path inside vault"
+          }
+        },
+        "required": [
+          "vault",
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "transport": "stdio"
+}

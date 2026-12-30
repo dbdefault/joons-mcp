@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "const": "local"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "const": "host"
+        },
+        "id": {
+          "type": "string",
+          "not": {"const": "local"},
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+        }
+      },
+      "required": [
+        "scope",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "const": "fleet"
+        }
+      },
+      "required": [
+        "scope"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "properties": {
+    "scope": {
+      "type": "string",
+      "enum": [
+        "local",
+        "host",
+        "fleet"
+      ],
+      "description": "Target scope: 'local' (default), 'host' (requires id), or 'fleet' (all configured hosts)."
+    },
+    "id": {
+      "type": "string",
+      "not": {"const": "local"},
+      "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+      "description": "Configured host id. The reserved id local must use scope=local without id (required when scope is 'host'; omit for 'local' or 'fleet')."
+    }
+  }
+}

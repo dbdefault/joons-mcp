@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "product": "JOONS 3.0",
+  "module": "JOONS Deploy 261218",
+  "revision": "261218",
+  "repository": "dbdefault/joons-deploy",
+  "transport": "stdio",
+  "executable": "joons-deploy",
+  "args": [
+    "serve"
+  ],
+  "targets": [
+    "windows-x86_64",
+    "linux-x86_64"
+  ],
+  "tools": [
+    {
+      "id": "deploy.plan",
+      "category": "Deployment/Plan",
+      "description": "Read a sanitized deployment plan preview without contacting remote hosts or modifying state. Supply module and tag together for a specific release. Check eligible, pinned and warnings separately. A target can be eligible without a verified pin when tag is omitted. A verified entry in prerequisites means a local version or help command succeeded. It does not establish SSH connectivity, GitHub login, valid signatures or approval. This preview cannot deploy. When no deployment targets are configured, returns configured=false and status=not_configured with an empty target list."
+    },
+    {
+      "id": "deploy.versions",
+      "category": "Deployment/Inventory",
+      "description": "Read configured deployment targets and local installed version summaries without modifying state. When no deployment targets are configured, returns configured=false and status=not_configured with an empty target list."
+    }
+  ]
+}

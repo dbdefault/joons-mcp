@@ -1,0 +1,385 @@
+# JOONS 3.0 MCP 모듈별 상세 기능 매뉴얼
+
+이 문서는 JOONS 3.0 MCP 통합 전체판(`dbdefault/joons-mcp`)에 포함된 **16개 오픈 모듈**의 역할, 제공 MCP 도구, 지원 환경, 외부 의존성 및 설정 방법을 상세히 설명합니다.
+
+---
+
+## 목차
+
+1. [코어 게이트웨이 — `joons-gateway`](#1-joons-gateway)
+2. [검색·수집 — `joons-search`](#2-joons-search)
+3. [파일 시스템 — `joons-files`](#3-joons-files)
+4. [파일 탐색기 연동 — `joons-arke`](#4-joons-arke)
+5. [Obsidian 지식 관리 — `joons-obsidian`](#5-joons-obsidian)
+6. [개인 정보 관리(PIM) — `joons-pim`](#6-joons-pim)
+7. [개발 도구 모음 — `joons-developer`](#7-joons-developer)
+8. [명령 실행 — `joons-exec`](#8-joons-exec)
+9. [데스크톱·브라우저·화면 제어 — `joons-hands`](#9-joons-hands)
+10. [데스크톱 미디어 재생·뷰어 — `joons-mpv`](#10-joons-mpv)
+11. [모바일 기기 제어 — `joons-phone`](#11-joons-phone)
+12. [스마트폰 브리지 — `joons-link`](#12-joons-link)
+13. [호스트·네트워크 점검 — `joons-check`](#13-joons-check)
+14. [배포 버전·계획 관리 — `joons-deploy`](#14-joons-deploy)
+15. [릴리스 빌드·검증 — `joons-release`](#15-joons-release)
+16. [VPN 제어 — `joons-vpn`](#16-joons-vpn)
+
+---
+
+## 1. `joons-gateway`
+
+- **카테고리**: 코어 게이트웨이 (`core`)
+- **경로**: `modules/joons-gateway` · **개별 저장소**: https://github.com/dbdefault/joons-gateway
+- **지원 OS**: Linux, Windows
+
+### 역할
+JOONS 3.0 MCP 생태계의 중앙 관문(Control Plane)입니다. 여러 하위 MCP 모듈을 하나의 엔드포인트로 통합하고, 접속 클라이언트 인증·권한 관리, 도구 호출 스키마 검증, 다중 PC(`target_pc`) SSH 라우팅, 호출 감사 로그 기록을 담당합니다.
+
+### 주요 내장 도구
+- `gateway.info`: 게이트웨이 버전, 빌드 커밋, 현재 상태 조회
+- `gateway.modules`: 등록된 하위 MCP 모듈 목록, 리비전, 활성 상태 조회
+- `gateway.clients`: 등록된 AI 클라이언트 목록 및 권한 조회
+- `gateway.register` / `gateway.revoke` / `gateway.remove`: 클라이언트 등록, 토큰 폐기 및 삭제
+- `gateway.allow_callback` / `gateway.remove_callback`: OAuth/웹 콜백 허용 목록 관리
+- `gateway.audit`: 도구 호출 감사 로그 조회
+- `menu.list` / `menu.get` / `menu.call`: 도구 수가 많을 때 카테고리별 메뉴 탐색 및 지연 호출
+
+### 설정 및 실행
+- `gateway.toml`에 하위 모듈 바이너리 경로, SSH 호스트 별칭, 허용 도구 정책을 선언합니다.
+- `web/` 디렉터리에 웹 브리지 및 피드백 연동 스크립트가 포함됩니다.
+
+---
+
+## 2. `joons-search`
+
+- **카테고리**: 검색·수집 (`search`)
+- **경로**: `modules/joons-search` · **개별 저장소**: https://github.com/dbdefault/joons-search
+- **지원 OS**: Linux, Windows
+
+### 역할
+웹 검색, 중국 현지 검색, 학술 논문 검색, 웹페이지 본문 추출, RSS/뉴스 브리핑 수집, 웹페이지 변경 감지, 아카이빙, 파일·미디어 다운로드를 하나로 통합한 정보 수집 모듈입니다.
+
+### 제공 도구 (28개)
+- **통합·웹 검색**:
+  - `search.web`: 검색어 성격과 가용 엔진을 자동 판단해 최적 엔진으로 웹 검색 수행
+  - `search.searxng_global` / `search.searxng_cn`: 글로벌 및 중국 권역 SearXNG 메타 검색
+  - `search.openserp` / `search.one_search` / `search.perq`: 경량 오픈소스 검색 엔진 백엔드 호출
+  - `search.monid`: 무료 API 기반 23개 엔드포인트 통합 조회
+  - `search.apify` / `search.apify_result` / `search.apify_credits`: Apify 액터 실행, 결과 조회, 잔여 크레딧 확인
+  - `cn.wechat`: 중국 위챗 공개 기사 검색
+  - `search.guide`: 상황별 검색 라우팅 가이드 조회
+- **학술 검색**:
+  - `search.openalex` / `search.crossref` / `search.semantic_scholar`: 논문 메타데이터, DOI, 인용 정보 검색
+- **웹페이지 본문 추출**:
+  - `fetch.extract`: SSRF 차단 목록이 적용된 로컬 안전 본문 추출
+  - `fetch.jina` / `fetch.firecrawl` / `fetch.crawl4ai` / `fetch.scrapling` / `fetch.trafilatura`: 외부·로컬 크롤러 및 마크다운 변환 추출
+- **피드·모니터링·아카이브**:
+  - `feed.rsshub`: RSSHub 피드 조회
+  - `feed.horizon`: 일일 브리핑 상태 및 요약 피드 조회
+  - `watch.changedetection`: 웹페이지 변경 감시 목록 조회 및 등록
+  - `archive.archivebox`: 웹페이지 영구 스냅샷 아카이빙
+- **다운로드·미디어**:
+  - `download.aria2`: 고속 분할 파일 다운로드(aria2 RPC/CLI)
+  - `download.gallery_dl`: 이미지 갤러리 일괄 다운로드
+  - `media.ytdlp`: 동영상·오디오 메타데이터 조회 및 다운로드(yt-dlp)
+
+### 외부 의존성
+필요한 백엔드만 선택적으로 설정합니다(SearXNG URL, `curl`, `node`, `aria2c`, `yt-dlp`, `gallery-dl` 등).
+
+---
+
+## 3. `joons-files`
+
+- **카테고리**: 파일·탐색기 (`files`)
+- **경로**: `modules/joons-files` · **개별 저장소**: https://github.com/dbdefault/joons-files
+- **지원 OS**: Linux, Windows
+
+### 역할
+로컬 및 원격 PC의 파일 시스템을 안전하게 탐색, 읽기, 쓰기, 치환, 검색, 비교, 압축, 복사하는 핵심 파일 관리 모듈입니다.
+
+### 제공 도구 (14개)
+- `files.list`: 디렉터리 목록, 크기, 수정 시각, 종류 조회
+- `files.find`: 패턴 및 조건 기반 파일·폴더 탐색(심볼릭 링크 포함 기본 탐색 지원)
+- `files.search`: ripgrep 기반 고속 텍스트·정규식 내용 검색
+- `files.read`: 텍스트 파일 줄 범위 읽기
+- `files.write`: 파일 생성 또는 전체 덮어쓰기
+- `files.replace`: 파일 내 특정 문자열 정확한 치환
+- `files.rename`: 파일·폴더 이름 변경 및 이동
+- `files.diff`: 두 파일 간 차이(diff) 비교
+- `files.du`: 폴더별 디스크 사용량 집계
+- `files.dupes`: 해시 기반 중복 파일 탐지
+- `files.archive`: 압축 파일 생성 및 해제
+- `files.copy`: rclone 기반 대용량·원격 파일 복사
+- `files.trash`: 완전 삭제 대신 휴지통으로 안전하게 이동
+- `files.programs`: 설치된 보조 CLI(`rg`, `rclone`, `fd` 등) 가용 여부 확인
+
+---
+
+## 4. `joons-arke`
+
+- **카테고리**: 파일·탐색기 (`files`)
+- **경로**: `modules/joons-arke` · **개별 저장소**: https://github.com/dbdefault/joons-arke
+- **지원 OS**: Windows
+
+### 역할
+Windows용 고속 파일 탐색기 **Arke**의 공식 JSON API(`arke.exe --api -`)를 MCP로 연결합니다. 사용자가 현재 열어 둔 탐색기 창, 탭, 경로, 선택한 파일 목록을 AI가 실시간으로 확인하고 제어할 수 있습니다.
+
+### 제공 도구 (6개)
+- `arke.state`: 열려 있는 Arke 창, 탭, 패널, 현재 폴더 경로, 선택 항목 조회
+- `arke.commands`: 실행 가능한 Arke 커맨드 팔레트 명령 ID 목록 조회
+- `arke.search`: Arke 탐색기 내부 파일 검색
+- `arke.open`: 지정 폴더나 파일을 Arke 탭으로 열기
+- `arke.run`: 허용된 Arke 명령 ID 실행
+- `arke.rename_text`: 선택 항목 이름 변경
+
+### 설정
+- `JOONS_ARKE_EXE`: `arke.exe` 경로(미지정 시 `%LOCALAPPDATA%\Programs\Arke\arke.exe` 사용)
+- `JOONS_SSH_CONFIG`: 원격 Windows PC 호출 시 사용할 SSH 설정 경로
+
+---
+
+## 5. `joons-obsidian`
+
+- **카테고리**: 지식 관리 (`obsidian`)
+- **경로**: `modules/joons-obsidian` · **개별 저장소**: https://github.com/dbdefault/joons-obsidian
+- **지원 OS**: Linux, Windows
+
+### 역할
+Obsidian 마크다운 볼트를 체계적으로 검색, 열람, 기록, 표준화하고 위키 문서를 관리하는 지식 베이스 모듈입니다.
+
+### 제공 도구 (14개)
+- `notes.vaults`: 등록된 Obsidian 볼트 목록 조회
+- `notes.list`: 볼트 내 노트 목록 조회
+- `notes.read`: 특정 노트 본문 및 프론트매터 읽기
+- `notes.write`: 노트 생성, 덮어쓰기, 본문 추가
+- `notes.search_rg`: ripgrep 기반 볼트 전체 고속 검색
+- `notes.search_cli` / `notes.search_rest` / `notes.search_omnisearch`: Obsidian CLI, Local REST API, Omnisearch 플러그인 검색
+- `notes.links`: 문서 내 위키링크(`[[...]]`)와 백링크 구조 분석
+- `notes.standardize`: YAML 프론트매터, 제목 계층, 인라인 코드 등 JOONS 마크다운 표준 검사·정리
+- `notes.guide`: Obsidian 기록 표준 및 마크다운 작성 지침 조회
+- `notes.programs`: 보조 검색·CLI 도구 상태 확인
+- `wiki.sources` / `wiki.write`: 위키 출처 추적 및 위키 다이제스트 문서 작성
+
+---
+
+## 6. `joons-pim`
+
+- **카테고리**: 개인 정보 관리 (`pim`)
+- **경로**: `modules/joons-pim` · **개별 저장소**: https://github.com/dbdefault/joons-pim
+- **지원 OS**: Linux, Windows
+
+### 역할
+Notion 페이지, Google Keep 메모, Google Tasks 할 일을 하나의 경량 Rust 바이너리로 통합 관리합니다. 실행 시 `--only notion` 또는 `--only google` 플래그로 서버별 노출 도구를 분리할 수 있습니다.
+
+### 제공 도구 (16개)
+- **Notion (5개)**:
+  - `notion.search`: 워크스페이스 페이지·데이터베이스 검색
+  - `notion.read`: 페이지 ID 또는 URL로 본문 읽기(대소문자 UUID 모두 지원)
+  - `notion.create`: 새 페이지 생성
+  - `notion.update`: 기존 페이지 내용 수정 및 본문 추가
+  - `notion.delete`: 페이지 아카이브(삭제)
+- **Google Keep (4개)**:
+  - `keep.list`: 메모 목록 조회
+  - `keep.search`: 키워드로 메모 검색
+  - `keep.create`: 새 메모 작성
+  - `keep.update`: 기존 메모 수정 및 내용 추가
+- **Google Tasks (7개)**:
+  - `tasks.lists`: 할 일 목록 그룹 조회
+  - `tasks.list`: 특정 목록의 할 일 항목 조회
+  - `tasks.search`: 할 일 키워드 검색
+  - `tasks.create` / `tasks.update` / `tasks.complete` / `tasks.delete`: 할 일 생성, 수정, 완료 처리, 삭제
+
+---
+
+## 7. `joons-developer`
+
+- **카테고리**: 개발·실행 (`developer`)
+- **경로**: `modules/joons-developer` · **개별 저장소**: https://github.com/dbdefault/joons-developer
+- **지원 OS**: Linux, Windows
+
+### 역할
+소프트웨어 개발, 테스트, 보안 검사, 병합 충돌 해결, 코드 지능화(LSP/문서 조회)를 위해 검증된 개발자 CLI 도구들을 MCP로 래핑한 모듈입니다.
+
+### 제공 도구 (14개)
+- `developer.info` / `developer.guide` / `developer.check`: 모듈 버전, 사용 가이드, 설치된 개발 도구 점검
+- `developer.nextest`: Rust 고속 테스트 러너(`cargo-nextest`) 실행
+- `developer.deny`: 의존성 라이선스·보안 취약점 검사(`cargo-deny`)
+- `developer.prek`: 커밋 전 린트·포맷 검사(`prek` / pre-commit)
+- `developer.just`: `justfile` 작업 명령 실행
+- `developer.generate`: 프로젝트 템플릿 스캐폴딩
+- `developer.forecall`: 변경 영향도 사전 점검
+- `developer.promptfoo`: LLM 프롬프트 회귀 평가(`promptfoo`) 실행
+- `developer.serena`: Serena 코드 심볼·리팩터링 브리지
+- `developer.context7_resolve` / `developer.context7_docs`: Context7 라이브러리 최신 공식 문서 검색·조회
+- `developer.mergiraf_solve`: 구문 트리 기반 3-way 병합 충돌 자동 해결(`mergiraf`)
+
+---
+
+## 8. `joons-exec`
+
+- **카테고리**: 개발·실행 (`developer`)
+- **경로**: `modules/joons-exec` · **개별 저장소**: https://github.com/dbdefault/joons-exec
+- **지원 OS**: Linux, Windows
+
+### 역할
+쉘 문자열 주입 위험을 줄이고 명확한 인자 배열로 외부 프로그램을 실행하거나 실행 파일 경로·환경변수를 점검하는 초경량 실행 모듈입니다.
+
+### 제공 도구 (3개)
+- `exec.run`: 프로그램 경로와 인자 배열, 작업 디렉터리, 시간 제한을 지정해 프로세스 실행 및 표준출력·표준오류·종료 코드 반환
+- `exec.which`: `PATH`(Windows는 `PATHEXT` 포함)에서 실행 파일 위치 탐색
+- `exec.env`: 허용된 환경변수 및 실행 환경 정보 조회
+
+---
+
+## 9. `joons-hands`
+
+- **카테고리**: 데스크톱·미디어 (`desktop`)
+- **경로**: `modules/joons-hands` · **개별 저장소**: https://github.com/dbdefault/joons-hands
+- **지원 OS**: Linux, Windows
+
+### 역할
+CLI나 API가 없는 GUI 앱과 웹 브라우저를 제어하고 화면을 캡처하기 위한 데스크톱 자동화 모듈입니다.
+
+### 제공 도구 (24개)
+- **데스크톱 GUI 제어 (`hands.*`)**:
+  - `hands.windows_mcp`: Windows UI Automation 기반 창·버튼·키보드 제어
+  - `hands.agent_s` / `hands.cua` / `hands.nexus` / `hands.opendive`: 멀티모달 데스크톱 에이전트 런타임 연동
+  - `hands.programs`: 설치된 GUI·브라우저·캡처 도구 가용성 점검
+- **브라우저 자동화 (`browser.*`)**:
+  - `browser.playwright_mcp` / `browser.playwright_headless`: Playwright 기반 대화형 및 헤드리스 웹 자동화
+  - `browser.browser_use` / `browser.stagehand` / `browser.skyvern` / `browser.nanobrowser`: AI 브라우저 자동화 프레임워크 래퍼
+  - `browser.devtools_mcp` / `browser.lightpanda` / `browser.steel` / `browser.aside`: DevTools, 초경량 헤드리스 브라우저, 사이드 패널 연동
+- **화면 캡처 (`screen.*`)**:
+  - `screen.xcap` / `screen.sharex` / `screen.flameshot` / `screen.grim` / `screen.maim` / `screen.scrot`: OS별 화면·창 스크린샷 캡처
+  - `screen.playwright` / `screen.shot_scraper`: 웹페이지 전체 렌더링 캡처
+
+---
+
+## 10. `joons-mpv`
+
+- **카테고리**: 데스크톱·미디어 (`desktop`, Vivi 데스크톱 미디어 영역)
+- **경로**: `modules/joons-mpv` · **개별 저장소**: https://github.com/dbdefault/joons-mpv
+- **지원 OS**: Windows
+
+### 역할
+Windows 데스크톱에서 동영상을 재생하는 **mpv**(Named Pipe JSON IPC)와 이미지·동영상·만화·AI 생성 결과물을 통합 검수하는 **Rust Image Viewer**(GStreamer 포함 공식 바이너리)를 하나의 모듈로 제어합니다.
+
+### 제공 도구 (12개)
+- **mpv 동영상 재생 (`mpv.*`, 8개)**:
+  - `mpv.status`: 현재 재생 중인 파일, 재생 위치, 일시정지, 볼륨, 배속 조회
+  - `mpv.open`: 파일 또는 URL을 mpv에서 열기(기존 인스턴스 파이프 재사용)
+  - `mpv.control`: 재생, 일시정지, 정지, 이전/다음 트랙, 종료 제어
+  - `mpv.seek`: 상대·절대 시간 탐색
+  - `mpv.audio`: 볼륨, 음소거, 배속, 오디오 트랙 변경
+  - `mpv.subtitle`: 자막 표시, 지연 시간, 자막 트랙 전환
+  - `mpv.screenshot`: 현재 재생 프레임을 이미지 파일로 캡처
+  - `mpv.command`: 임의의 mpv JSON IPC 명령 배열 직접 전송
+- **Rust Image Viewer 통합 뷰어 (`media.*`, 4개)**:
+  - `media.status`: Rust Image Viewer 설치 여부, GStreamer 번들, `user.ini` 프리셋, 실행 중인 PID·메모리·단일 인스턴스 파이프 상태 조회
+  - `media.open`: JPG·PNG·WebP·GIF·MP4·MKV 등 지원 이미지·동영상 열기(실행 중이면 단일 인스턴스 파이프로 전달)
+  - `media.gallery`: 폴더 단위 갤러리·연속 열람 실행 및 `user.ini`의 `masonry_items_per_row` 열 개수 설정 지원
+  - `media.control`: 창 제어 명령 전달(원격 SSH Session 0 환경에서는 `joons-hands` 경로와 병행 사용)
+
+### 설정
+- `JOONS_MPV_EXE`: `mpv.exe` 경로(기본 `%LOCALAPPDATA%\Programs\mpv\mpv.exe`)
+- `JOONS_RIV_EXE`: `rust-image-viewer.exe` 경로(기본 `%LOCALAPPDATA%\Programs\RustImageViewer\rust-image-viewer.exe`)
+- `mpv.conf`에 `input-ipc-server=\\.\pipe\joons-mpv` 설정 필요
+
+---
+
+## 11. `joons-phone`
+
+- **카테고리**: 모바일 (`mobile`)
+- **경로**: `modules/joons-phone` · **개별 저장소**: https://github.com/dbdefault/joons-phone
+- **지원 OS**: Linux, Windows
+
+### 역할
+Android 스마트폰을 USB 또는 무선 ADB로 연결해 화면 캡처, 터치·스와이프·입력, 앱 설치·실행, 파일 송수신 및 모바일 테스트 프레임워크를 실행하는 모듈입니다.
+
+### 제공 도구 (15개)
+- `phone.list` / `phone.status`: 연결된 기기 목록, 배터리, 화면, 해상도 상태 조회
+- `phone.screenshot`: 기기 화면 스크린샷 캡처
+- `phone.tap` / `phone.swipe` / `phone.type`: 좌표 터치, 스와이프 제스처, 텍스트 입력
+- `phone.app_install` / `phone.app_launch`: APK 설치 및 패키지 실행
+- `phone.file_push` / `phone.file_pull`: PC와 기기 간 파일 전송
+- `phone.scrcpy` / `phone.maestro` / `phone.appium` / `phone.mobile_mcp` / `phone.artemis`: 화면 미러링 및 고급 모바일 UI 자동화 도구 래퍼
+
+---
+
+## 12. `joons-link`
+
+- **카테고리**: 모바일 (`mobile`)
+- **경로**: `modules/joons-link` · **개별 저장소**: https://github.com/dbdefault/joons-link
+- **지원 OS**: Linux, Windows
+
+### 역할
+ADB 없이도 일상적인 스마트폰 정보(알림, 문자, 통화 기록, 연락처, 위치, 걸음 수, 블루투스, 음악, 파일)를 컴패니언 릴레이로 조회·전송하는 모바일 브리지 모듈입니다.
+
+### 제공 도구 (17개)
+- `link.devices` / `link.status` / `link.diagnose`: 연결된 휴대폰 목록, 릴레이 상태, 연결 자가 진단
+- `link.notifications` / `link.sms` / `link.calls` / `link.call` / `link.contacts`: 알림·문자·통화 기록·연락처 조회 및 발신 연계
+- `link.files` / `link.file_read` / `link.transfer`: 휴대폰 파일 목록 조회, 읽기 및 전송
+- `link.apps` / `link.ui`: 설치 앱 확인 및 컴패니언 UI 동작
+- `link.location` / `link.steps` / `link.bt` / `link.music`: 위치, 걸음 수, 블루투스 장치, 미디어 재생 상태 조회
+
+---
+
+## 13. `joons-check`
+
+- **카테고리**: 운영·인프라 (`ops`)
+- **경로**: `modules/joons-check` · **개별 저장소**: https://github.com/dbdefault/joons-check
+- **지원 OS**: Linux, Windows
+
+### 역할
+다중 PC·서버 환경의 생존 여부, 시스템 자원, 공인 IP와 출구 권역(한국·미국·유럽·중국 등)을 정밀 진단하는 운영 점검 모듈입니다.
+
+### 제공 도구 (5개)
+- `check.list`: 점검 대상 호스트 목록 조회
+- `check.status`: 지정 호스트 또는 전체 플릿의 CPU, 메모리, 디스크, 서비스 상태 점검
+- `check.ip`: 호스트별 공인 IP, ASN, 출구 국가·권역 조회(검색 라우팅 전 출구 검증에 활용)
+- `check.argus` / `check.argus_query`: Argus 모니터링 상태 및 질의 실행
+
+---
+
+## 14. `joons-deploy`
+
+- **카테고리**: 운영·인프라 (`ops`)
+- **경로**: `modules/joons-deploy` · **개별 저장소**: https://github.com/dbdefault/joons-deploy
+- **지원 OS**: Linux, Windows
+
+### 역할
+여러 서버와 PC에 배포된 JOONS 모듈 바이너리의 빌드 커밋과 버전을 한눈에 비교하고, 안전한 단계별 배포 계획(dry-run)을 산출합니다.
+
+### 제공 도구 (2개)
+- `deploy.versions`: 호스트·그룹별 설치된 모듈 버전과 빌드 커밋 SHA 비교 조회
+- `deploy.plan`: 변경이 필요한 대상 호스트와 교체 계획을 사전 계산(실제 변경 전 검증용)
+
+---
+
+## 15. `joons-release`
+
+- **카테고리**: 운영·인프라 (`ops`)
+- **경로**: `modules/joons-release` · **개별 저장소**: https://github.com/dbdefault/joons-release
+- **지원 OS**: Linux, Windows
+
+### 역할
+모듈 릴리스 아티팩트의 빌드 메타데이터와 해시·서명 무결성을 검증하는 릴리스 관리 모듈입니다.
+
+### 제공 도구 (2개)
+- `release.info`: 현재 활성 릴리스 버전, 커밋, 빌드 환경 정보 조회
+- `release.verify`: 아티팩트 체크섬과 서명, 배포 전제 조건 검증
+
+---
+
+## 16. `joons-vpn`
+
+- **카테고리**: 운영·인프라 (`ops`)
+- **경로**: `modules/joons-vpn` · **개별 저장소**: https://github.com/dbdefault/joons-vpn
+- **지원 OS**: Linux, Windows
+
+### 역할
+호스트의 VPN 터널 연결 상태와 출구 노드를 확인하고, 필요 시 안전하게 VPN을 켜거나 끄는 네트워크 제어 모듈입니다.
+
+### 제공 도구 (4개)
+- `vpn.status`: 현재 VPN 연결 상태 및 인터페이스 정보 조회
+- `vpn.exit`: 실제 트래픽 출구 IP 및 노드 확인(20초 제한 내 구조화 응답)
+- `vpn.on` / `vpn.off`: VPN 연결 활성화 및 해제

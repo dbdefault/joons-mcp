@@ -1,0 +1,426 @@
+{
+  "schema_version": 1,
+  "args": [
+    "serve"
+  ],
+  "contracts": [
+    {
+      "tool": "link.status",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.status"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.diagnose",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.diagnose"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.devices",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.devices"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.location",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.location"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.steps",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.steps"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.notifications",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.notifications"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.sms",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.sms"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.calls",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.calls"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.contacts",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.contacts"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.files",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.files"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.file_read",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.file_read"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.apps",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "link.apps"
+          }
+        }
+      }
+    },
+    {
+      "tool": "link.music",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "Registered name or device_id. Omission selects the first marked default, otherwise the first registered device. Specify device explicitly when multiple phones are registered."
+          },
+          "params": {
+            "type": "object",
+            "description": "Action parameters, passed to the phone app unchanged"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Submit and poll budget in ms (default 30000, clamped to 1000-110000). A timeout leaves the outcome unknown. Verify before retrying."
+          },
+          "action": {
+            "type": "string",
+            "description": "Phone app action name with the matching prefix"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "link.ui",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "Registered name or device_id. Omission selects the first marked default, otherwise the first registered device. Specify device explicitly when multiple phones are registered."
+          },
+          "params": {
+            "type": "object",
+            "description": "Action parameters, passed to the phone app unchanged"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Submit and poll budget in ms (default 30000, clamped to 1000-110000). A timeout leaves the outcome unknown. Verify before retrying."
+          },
+          "action": {
+            "type": "string",
+            "description": "Phone app action name with the matching prefix"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "link.transfer",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "Registered name or device_id. Omission selects the first marked default, otherwise the first registered device. Specify device explicitly when multiple phones are registered."
+          },
+          "params": {
+            "type": "object",
+            "description": "Action parameters, passed to the phone app unchanged"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Submit and poll budget in ms (default 30000, clamped to 1000-110000). A timeout leaves the outcome unknown. Verify before retrying."
+          },
+          "action": {
+            "type": "string",
+            "description": "Phone app action name with the matching prefix"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "link.bt",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "Registered name or device_id. Omission selects the first marked default, otherwise the first registered device. Specify device explicitly when multiple phones are registered."
+          },
+          "params": {
+            "type": "object",
+            "description": "Action parameters, passed to the phone app unchanged"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Submit and poll budget in ms (default 30000, clamped to 1000-110000). A timeout leaves the outcome unknown. Verify before retrying."
+          },
+          "action": {
+            "type": "string",
+            "description": "Phone app action name with the matching prefix"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "link.call",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "Registered name or device_id. Omission selects the first marked default, otherwise the first registered device. Specify device explicitly when multiple phones are registered."
+          },
+          "params": {
+            "type": "object",
+            "description": "Action parameters, passed to the phone app unchanged"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Submit and poll budget in ms (default 30000, clamped to 1000-110000). A timeout leaves the outcome unknown. Verify before retrying."
+          },
+          "action": {
+            "type": "string",
+            "description": "Phone app action name, e.g. battery.status"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
