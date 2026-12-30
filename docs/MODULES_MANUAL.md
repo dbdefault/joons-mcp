@@ -1,6 +1,6 @@
 # JOONS 3.0 MCP 모듈별 상세 기능 매뉴얼
 
-이 문서는 JOONS 3.0 MCP 통합 전체판(`dbdefault/joons-mcp`)에 포함된 **16개 오픈 모듈**의 역할, 제공 MCP 도구, 지원 환경, 외부 의존성 및 설정 방법을 상세히 설명합니다.
+이 문서는 JOONS 3.0 MCP 통합 전체판(`dbdefault/joons-mcp`)에 포함된 **17개 오픈 모듈**의 역할, 제공 MCP 도구, 지원 환경, 외부 의존성 및 설정 방법을 상세히 설명합니다.
 
 ---
 
@@ -22,6 +22,7 @@
 14. [배포 버전·계획 관리 — `joons-deploy`](#14-joons-deploy)
 15. [릴리스 빌드·검증 — `joons-release`](#15-joons-release)
 16. [VPN 제어 — `joons-vpn`](#16-joons-vpn)
+17. [통합 이메일 — `joons-mail` (Hyperbox)](#17-joons-mail)
 
 ---
 
@@ -80,6 +81,7 @@ JOONS 3.0 MCP 생태계의 중앙 관문(Control Plane)입니다. 여러 하위 
 - **다운로드·미디어**:
   - `download.aria2`: 고속 분할 파일 다운로드(aria2 RPC/CLI)
   - `download.gallery_dl`: 이미지 갤러리 일괄 다운로드
+  - `download.bolttorrent`: Rust 경량 BitTorrent 클라이언트 **BoltTorrent**의 qBittorrent 호환 WebAPI v2(`/api/v2/`) 연동. 로컬 전용(`127.0.0.1`) 기본 적용, 마그넷·토렌트 추가 시 자동 다운로드·시딩 기본 일시정지, 작업 제거와 실제 파일 삭제(`approve_delete_files=true` 필수) 분리, 속도 제한, 저장 경로, RSS 관리를 지원합니다.
   - `media.ytdlp`: 동영상·오디오 메타데이터 조회 및 다운로드(yt-dlp)
 
 ### 외부 의존성
@@ -241,6 +243,7 @@ CLI나 API가 없는 GUI 앱과 웹 브라우저를 제어하고 화면을 캡�
 
 ### 제공 도구 (24개)
 - **데스크톱 GUI 제어 (`hands.*`)**:
+  - `hands.deskdive`: Rust 경량 Computer Use **DeskDive** 연동(`doctor --json`, `self-check`, 화면 캡처·OCR·입력·stdio MCP). 사용자 물리 입력 즉시 일시정지, 로컬 `Confirm` 승인 게이트, Windows `CREATE_NO_WINDOW` 무창 실행, 외부 유료 API 비사용 기본 설정을 유지합니다.
   - `hands.windows_mcp`: Windows UI Automation 기반 창·버튼·키보드 제어
   - `hands.agent_s` / `hands.cua` / `hands.nexus` / `hands.opendive`: 멀티모달 데스크톱 에이전트 런타임 연동
   - `hands.programs`: 설치된 GUI·브라우저·캡처 도구 가용성 점검
@@ -383,3 +386,32 @@ ADB 없이도 일상적인 스마트폰 정보(알림, 문자, 통화 기록, �
 - `vpn.status`: 현재 VPN 연결 상태 및 인터페이스 정보 조회
 - `vpn.exit`: 실제 트래픽 출구 IP 및 노드 확인(20초 제한 내 구조화 응답)
 - `vpn.on` / `vpn.off`: VPN 연결 활성화 및 해제
+
+---
+
+## 17. `joons-mail`
+
+- **카테고리**: 이메일 (`mail`)
+- **경로**: `modules/joons-mail` · **개별 저장소**: https://github.com/dbdefault/joons-mail
+- **지원 OS**: Linux, Windows
+
+### 역할
+Rust 기반 오픈소스 이메일 클라이언트 **Hyperbox**(`daedlock/hyperbox`, GPL-3.0-or-later)의 공식 stdio MCP 릴레이(`hyperbox mcp --key <key>`)를 감싸는 경량 어댑터입니다. 별도의 IMAP/SMTP 엔진이나 중복 메일 DB를 만들지 않고 Hyperbox의 로컬 저장소, 검색 인덱스, 계정별 권한 테이블(`access.rs`)을 그대로 재사용합니다.
+
+### 제공 도구 (10개)
+- `mail.status`: Hyperbox 설치 여부, `HYPERBOX_MCP_KEY` 설정 상태, 실제 연결 상태 확인(비밀키 미노출)
+- `mail.search`: 허용된 전체 계정 또는 특정 계정의 스레드 통합 검색(한국어·중국어·영어 및 페이지네이션 지원)
+- `mail.read`: 이메일 스레드 본문 및 첨부파일 메타데이터 조회
+- `mail.folders`: 계정별 폴더·라벨 목록 조회
+- `mail.attachment`: 첨부파일 조회(`get`) 및 로컬 저장(`save`)
+- `mail.draft`: 신규·답장·전체 답장·전달 초안 목록 조회·작성·수정·삭제(발송 없음)
+- `mail.send`: 작성된 초안 발송(`approve_send=true` 명시 승인 필수, 중복 발송 방지를 위해 자동 재시도 없음) 및 발송 취소
+- `mail.organize`: 읽음·안 읽음, 보관, 폴더 이동, 휴지통 이동, 실행 취소(`undo`). Hyperbox MCP는 영구 삭제를 의도적으로 미지원하므로 `permanent_delete` 호출 시 `UNSUPPORTED_BY_HYPERBOX`를 반환합니다.
+- `mail.calendar`: Hyperbox 내장 캘린더 조회(`list_events`, `find_free_time`) 및 변경(`create_event`, `update_event`, `delete_event`, `respond_to_invitation`, 변경 시 `confirm=true` 필수)
+- `mail.contacts`: Hyperbox 연락처·인물 검색(`find_people`)
+
+### 설정 및 운영 참고
+- `HYPERBOX_BIN`: Hyperbox 실행 파일 경로(미지정 시 Linux `/opt/hyperbox/opt/hyperbox/usr/bin/hyperbox`, Windows `%LOCALAPPDATA%\Programs\Hyperbox\Hyperbox.exe` 자동 탐색)
+- `HYPERBOX_MCP_KEY`: Hyperbox `Settings > AI`에서 에이전트 연결 허용 후 발급한 키(환경변수로만 주입)
+- 헤드리스 Linux 서버(예: Ubuntu 서버)에서 Hyperbox 본체를 상시 실행할 때는 Qt `xcb` 플러그인을 위해 `xvfb-run`과 `libxcb-cursor0`가 필요합니다.
+

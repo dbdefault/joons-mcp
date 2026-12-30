@@ -3,7 +3,7 @@
   "version": "3.0-261230",
   "license": "MIT",
   "repository": "https://github.com/dbdefault/joons-mcp",
-  "module_count": 16,
+  "module_count": 17,
   "modules": [
     {
       "name": "joons-gateway",
@@ -21,14 +21,14 @@
     {
       "name": "joons-search",
       "category": "search",
-      "tag": "261230-37fd8c6",
+      "tag": "261230-2b195cd",
       "platforms": [
         "linux",
         "windows"
       ],
-      "summary": "Web/academic/China search, page extraction, RSS/Horizon feeds, archiving, and media download",
+      "summary": "Web/academic/China search, page extraction, RSS/Horizon feeds, archiving, and aria2/yt-dlp/gallery-dl/BoltTorrent download",
       "repo": "https://github.com/dbdefault/joons-search",
-      "release_url": "https://github.com/dbdefault/joons-search/releases/tag/261230-37fd8c6",
+      "release_url": "https://github.com/dbdefault/joons-search/releases/tag/261230-2b195cd",
       "path": "modules/joons-search"
     },
     {
@@ -111,14 +111,14 @@
     {
       "name": "joons-hands",
       "category": "desktop",
-      "tag": "261230-1a08903",
+      "tag": "261230-bde66c4",
       "platforms": [
         "linux",
         "windows"
       ],
-      "summary": "Desktop GUI automation, browser automation wrappers, and cross-platform screenshot capture",
+      "summary": "Desktop GUI automation (DeskDive Rust Computer Use, Windows-MCP), browser automation (Aside), and cross-platform screenshot capture",
       "repo": "https://github.com/dbdefault/joons-hands",
-      "release_url": "https://github.com/dbdefault/joons-hands/releases/tag/261230-1a08903",
+      "release_url": "https://github.com/dbdefault/joons-hands/releases/tag/261230-bde66c4",
       "path": "modules/joons-hands"
     },
     {
@@ -210,6 +210,19 @@
       "repo": "https://github.com/dbdefault/joons-vpn",
       "release_url": "https://github.com/dbdefault/joons-vpn/releases/tag/261230-1b5a0d1",
       "path": "modules/joons-vpn"
+    },
+    {
+      "name": "joons-mail",
+      "category": "mail",
+      "tag": "261230-2322ef3",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "summary": "Hyperbox official stdio MCP relay adapter for unified email, drafts, send approval, trash/organize, calendar, and contacts",
+      "repo": "https://github.com/dbdefault/joons-mail",
+      "release_url": "https://github.com/dbdefault/joons-mail/releases/tag/261230-2322ef3",
+      "path": "modules/joons-mail"
     }
   ]
 }
