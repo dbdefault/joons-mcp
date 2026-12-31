@@ -26,7 +26,7 @@ def check(directory, port=None):
         env.update(JOONS_CONTRACT_PROBE="0", ANDROID_ADB_SERVER_ADDRESS="other.invalid",
                    ANDROID_ADB_SERVER_PORT=str(port))
     (Path(directory) / "shell").write_text(
-        "import sys\nassert sys.argv[1:] == ['input', 'text', 'synthetic-text']\nprint('received')\n",
+        "import shlex, sys\nassert shlex.split(' '.join(sys.argv[1:])) == ['input', 'text', \"synthetic-text that's literal; &\"]\nprint('received')\n",
         encoding="utf-8")
     with subprocess.Popen([BINARY, "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           encoding="utf-8", env=env, cwd=directory) as proc:
@@ -86,7 +86,7 @@ def check(directory, port=None):
                     error = call({key: value})["error"]
                     assert error["code"] == -32602 and key in error["message"], (name, key, error)
                 if name == "phone.type":
-                    response = call({"args": ["synthetic-text"], "confirm": True})
+                    response = call({"args": ["synthetic-text that's literal; &"], "confirm": True})
                     payload = response["result"]["structuredContent"]
                     assert payload["exit_code"] == 0 and payload["stdout"].strip() == "received"
                     assert payload["args"] == ["[redacted]"]

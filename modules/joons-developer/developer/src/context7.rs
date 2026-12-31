@@ -126,18 +126,17 @@ async fn execute(
 
 pub async fn call(request: Request) -> CallToolResult {
     let (name, arguments) = request.parts();
-    if std::env::var("JOONS_CONTRACT_PROBE").as_deref() == Ok("1") {
-        return probe(name);
-    }
     let library_key = if name == "query-docs" {
         "libraryId"
     } else {
         "libraryName"
     };
-    let missing: Vec<&str> = [library_key, "query"]
-        .into_iter()
-        .filter(|key| arguments[*key].as_str().is_none_or(|s| s.trim().is_empty()))
-        .collect();
+    let blank = |key: &&str| {
+        arguments[*key]
+            .as_str()
+            .is_some_and(|s| s.trim().is_empty())
+    };
+    let missing: Vec<&str> = [library_key, "query"].into_iter().filter(blank).collect();
     if !missing.is_empty() {
         return CallToolResult::structured_error(json!({
             "ok": false,
@@ -147,6 +146,17 @@ pub async fn call(request: Request) -> CallToolResult {
             "message": format!("{} must be non-empty strings", missing.join(", ")),
             "error": format!("missing required field(s): {}", missing.join(", "))
         }));
+    }
+    let invalid: Vec<&str> = ["language", "version"].into_iter().filter(blank).collect();
+    if !invalid.is_empty() {
+        let message = format!("{} must not be empty", invalid.join(", "));
+        return CallToolResult::structured_error(json!({
+            "ok": false, "code": "INVALID_ARGUMENTS", "stage": "validate",
+            "invalid_fields": invalid, "message": message, "error": message
+        }));
+    }
+    if std::env::var("JOONS_CONTRACT_PROBE").as_deref() == Ok("1") {
+        return probe(name);
     }
     let Ok(http) = http_builder().https_only(true).build() else {
         return failure("HTTP_CLIENT_FAILED", "client");
@@ -372,6 +382,16 @@ mod tests {
 
     #[tokio::test]
     async fn empty_or_partial_inputs_report_only_missing_fields_without_network_note() {
+        let optional = call(Request::Docs(DocsArgs {
+            library_id: "/facebook/react".into(),
+            query: "hooks".into(),
+            language: Some(" ".into()),
+            version: Some(String::new()),
+        }))
+        .await;
+        let value = optional.structured_content.unwrap();
+        assert_eq!(value["error"], "language, version must not be empty");
+        assert!(value.get("missing_fields").is_none());
         let both = call(Request::Resolve(ResolveArgs {
             library_name: " ".into(),
             query: "".into(),

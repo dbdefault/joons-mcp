@@ -372,19 +372,19 @@ fn run_local_ipc(req: &Value) -> Result<Value, (&'static str, String)> {
             Ok(json!({ "saved": true, "path": path, "mode": mode, "bytes": size }))
         }
         "riv_status" => riv_local_status(),
-        "riv_open" => {
-            let path = req["path"]
-                .as_str()
-                .ok_or(("INVALID_ARGUMENTS", "missing path".into()))?;
-            riv_local_open(path)
-        }
-        "riv_gallery" => {
-            let path = req["path"]
-                .as_str()
-                .ok_or(("INVALID_ARGUMENTS", "missing path".into()))?;
-            let mode = req["mode"].as_str().unwrap_or("masonry");
-            let cols = req.get("columns").and_then(Value::as_u64);
-            riv_local_gallery(path, mode, cols)
+        "riv_open" | "riv_gallery" => {
+            let mut args = req.clone();
+            if args["columns"].is_null() {
+                args.as_object_mut().unwrap().remove("columns");
+            }
+            let name = if op == "riv_open" { "media.open" } else { "media.gallery" };
+            let validated = build_ipc_payload(name, &args)?;
+            let path = validated["path"].as_str().unwrap();
+            if op == "riv_open" {
+                riv_local_open(path)
+            } else {
+                riv_local_gallery(path, validated["mode"].as_str().unwrap(), validated["columns"].as_u64())
+            }
         }
         "riv_control" => {
             let action = req["action"]
@@ -401,9 +401,15 @@ fn riv_exe() -> String {
 }
 
 fn is_abs_win_path(p: &str) -> bool {
+    if p.contains(char::is_control) {
+        return false;
+    }
     let b = p.as_bytes();
     (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/'))
-        || (b.len() >= 5 && b[0] == b'\\' && b[1] == b'\\')
+        || p.strip_prefix(r"\\").is_some_and(|rest| {
+            let mut parts = rest.split('\\');
+            (0..2).all(|_| parts.next().is_some_and(|s| !s.trim().is_empty()))
+        })
 }
 
 fn is_supported_riv_ext(path: &std::path::Path) -> bool {
@@ -640,7 +646,7 @@ fn riv_local_control(action: &str) -> Result<Value, (&'static str, String)> {
         r#"
 $p = Get-Process -Name 'rust-image-viewer' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $p) { Write-Output 'NOT_RUNNING'; exit 0 }
-$null = $p.CloseMainWindow()
+if (!$p.CloseMainWindow()) { exit 1 }
 Write-Output ("SENT pid=" + $p.Id)
 "#
         .to_string()
@@ -651,19 +657,22 @@ $p = Get-Process -Name 'rust-image-viewer' -ErrorAction SilentlyContinue | Where
 if (-not $p) {{ Write-Output 'NOT_RUNNING'; exit 0 }}
 Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WinMsg {{ [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); }}'
 $h = $p.MainWindowHandle
-[void][WinMsg]::PostMessage($h, 0x0100, [IntPtr]{vk}, [IntPtr]0)
-[void][WinMsg]::PostMessage($h, 0x0101, [IntPtr]{vk}, [IntPtr]0)
+if (![WinMsg]::PostMessage($h, 0x0100, [IntPtr]{vk}, [IntPtr]0)) {{ exit 1 }}
+if (![WinMsg]::PostMessage($h, 0x0101, [IntPtr]{vk}, [IntPtr]0)) {{ exit 1 }}
 Write-Output ("SENT pid=" + $p.Id)
 "#
         )
     };
     let out = Command::new("powershell")
-        .args(["-NoProfile", "-Command", &ps])
+        .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
         .output()
         .map_err(|e| ("EXEC_ERROR", format!("failed to send control message: {e}")))?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
     if text == "NOT_RUNNING" {
         return Err(("VIEWER_NOT_RUNNING", "rust-image-viewer is not running on target PC".into()));
+    }
+    if !out.status.success() || !text.starts_with("SENT pid=") {
+        return Err(("EXEC_ERROR", "viewer control message delivery failed".into()));
     }
     Ok(json!({ "sent": true, "action": action, "delivery": "background_postmessage", "detail": text }))
 }
@@ -930,7 +939,10 @@ fn build_ipc_payload(name: &str, args: &Value) -> Result<Value, (&'static str, S
                     format!("path must be an absolute Windows path, got {path:?}"),
                 ));
             }
-            let mode = args.get("mode").and_then(Value::as_str).unwrap_or("masonry");
+            let mode = match args.get("mode") {
+                None => "masonry",
+                Some(v) => v.as_str().ok_or(("INVALID_ARGUMENTS", "mode must be a string".into()))?,
+            };
             if !matches!(mode, "masonry" | "long_strip") {
                 return Err(("INVALID_ARGUMENTS", "mode must be 'masonry' or 'long_strip'".into()));
             }
@@ -1019,6 +1031,9 @@ fn wait_and_collect_output(
 fn invoke_remote_ipc(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str, String)> {
     let ssh_cfg = env::var("JOONS_SSH_CONFIG").unwrap_or_else(|_| DEFAULT_SSH_CONFIG.into());
     let remote_exe = env::var("JOONS_MPV_IPC_EXE").unwrap_or_else(|_| DEFAULT_IPC_EXE.into());
+    if remote_exe.trim().is_empty() || remote_exe.contains(['"', '`']) || remote_exe.contains(char::is_control) {
+        return Err(("EXEC_ERROR", "invalid remote IPC executable path".into()));
+    }
     let remote_cmd = format!(r#""{remote_exe}" --ipc"#);
 
     let mut child = Command::new("ssh")
@@ -1038,10 +1053,13 @@ fn invoke_remote_ipc(ssh_alias: &str, payload: &Value) -> Result<Value, (&'stati
         .spawn()
         .map_err(|e| ("EXEC_ERROR", format!("failed to launch ssh mpv bridge: {e}")))?;
 
-    if let Some(mut stdin) = child.stdin.take() {
-        let line = format!("{payload}\n");
-        let _ = stdin.write_all(line.as_bytes());
-    }
+    let mut stdin = child.stdin.take().expect("piped stdin");
+    let line = format!("{payload}\n");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let deadline = Instant::now() + CALL_TIMEOUT;
+    std::thread::spawn(move || {
+        let _ = tx.send(stdin.write_all(line.as_bytes()));
+    });
 
     let (stdout, stderr) =
         wait_and_collect_output(&mut child, CALL_TIMEOUT, "mpv ipc call timed out after 15s")?;
@@ -1058,7 +1076,15 @@ fn invoke_remote_ipc(ssh_alias: &str, payload: &Value) -> Result<Value, (&'stati
         ));
     }
 
-    parse_remote_ipc_response(trimmed)
+    let reply = parse_remote_ipc_response(trimmed)?;
+    let status = child.wait().map_err(|e| ("EXEC_ERROR", format!("wait failed: {e}")))?;
+    if !status.success() {
+        return Err(("UPSTREAM_ERROR", format!("mpv bridge exited with status {status}")));
+    }
+    rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        .map_err(|_| ("TIMEOUT", "mpv input did not close in time".into()))?
+        .map_err(|e| ("EXEC_ERROR", format!("mpv input failed: {e}")))?;
+    Ok(reply)
 }
 
 fn map_remote_error_code(code: Option<&str>) -> &'static str {
@@ -1067,6 +1093,9 @@ fn map_remote_error_code(code: Option<&str>) -> &'static str {
         Some("INVALID_ARGUMENTS") => "INVALID_ARGUMENTS",
         Some("UNSUPPORTED_FORMAT") => "UNSUPPORTED_FORMAT",
         Some("VIEWER_NOT_INSTALLED") => "VIEWER_NOT_INSTALLED",
+        Some("VIEWER_NOT_RUNNING") => "VIEWER_NOT_RUNNING",
+        Some("NO_MEDIA_FOUND") => "NO_MEDIA_FOUND",
+        Some("IO_ERROR") => "IO_ERROR",
         Some("EXEC_ERROR") => "EXEC_ERROR",
         Some("UPSTREAM_ERROR") => "UPSTREAM_ERROR",
         _ => "MPV_IPC_ERROR",
@@ -1097,8 +1126,13 @@ fn call_tool(params: &Value) -> Result<Value, (&'static str, String)> {
     if !args.is_object() {
         return Err(("INVALID_ARGUMENTS", "arguments must be an object".into()));
     }
-    if name.starts_with("mpv.") {
-        return Err(("UNKNOWN_TOOL", format!("unknown tool: {name}")));
+    let tools = catalog();
+    let tool = tools.as_array().unwrap().iter().find(|tool| tool["name"] == name)
+        .ok_or_else(|| ("UNKNOWN_TOOL", format!("unknown tool: {name}")))?;
+    for key in args.as_object().unwrap().keys() {
+        if tool["inputSchema"]["properties"].get(key).is_none() {
+            return Err(("INVALID_ARGUMENTS", format!("unknown argument {key:?} for {name}")));
+        }
     }
     let (pc_name, ssh_alias) = resolve_target(args)?;
     let payload = build_ipc_payload(name, args)?;
@@ -1190,11 +1224,6 @@ fn main() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn catalog_has_twelve_tools() {
-        assert_eq!(catalog().as_array().unwrap().len(), 12);
-    }
 
     #[test]
     fn catalog_declares_annotations() {

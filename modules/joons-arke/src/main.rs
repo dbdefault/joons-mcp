@@ -157,7 +157,7 @@ fn is_absolute_windows_path(p: &str) -> bool {
         let mut parts = rest.split('\\');
         let server = parts.next().unwrap_or("");
         let share = parts.next().unwrap_or("");
-        return !server.is_empty() && !share.is_empty();
+        return !server.trim().is_empty() && !share.trim().is_empty();
     }
     false
 }
@@ -173,12 +173,12 @@ fn is_remote_path(p: &str) -> bool {
         let rest = &p[scheme.len()..];
         let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
         let host = authority.rsplit('@').next().unwrap_or(authority);
-        !host.trim().is_empty()
+        !host.is_empty() && !host.starts_with(':') && !authority.contains(char::is_whitespace)
     })
 }
 
 fn validate_path(p: &str, allow_remote: bool) -> Result<(), (&'static str, String)> {
-    if is_absolute_windows_path(p) || (allow_remote && is_remote_path(p)) {
+    if !p.contains(char::is_control) && (is_absolute_windows_path(p) || (allow_remote && is_remote_path(p))) {
         return Ok(());
     }
     let expected = if allow_remote {
@@ -188,7 +188,7 @@ fn validate_path(p: &str, allow_remote: bool) -> Result<(), (&'static str, Strin
     };
     Err((
         "INVALID_ARGUMENTS",
-        format!("path must be {expected}, got {p:?}"),
+        format!("path must be {expected}"),
     ))
 }
 
@@ -237,7 +237,7 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
                     .ok_or(("INVALID_ARGUMENTS", "query must be a non-empty string".into()))?
                     .trim(),
             };
-            if q.is_empty() {
+            if q.is_empty() || q.contains('\0') {
                 return Err(("INVALID_ARGUMENTS", "query must be a non-empty string".into()));
             }
             req.insert("cmd".into(), json!("search"));
@@ -247,10 +247,8 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
                     .as_str()
                     .ok_or(("INVALID_ARGUMENTS", "path must be a string".into()))?
                     .trim();
-                if !p.is_empty() {
-                    validate_path(p, false)?;
-                    req.insert("path".into(), json!(p));
-                }
+                validate_path(p, false)?;
+                req.insert("path".into(), json!(p));
             }
             if let Some(v) = args.get("kind") {
                 let k = v
@@ -298,7 +296,8 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
                 for item in arr {
                     let s = item
                         .as_str()
-                        .ok_or(("INVALID_ARGUMENTS", "select items must be strings".into()))?;
+                        .filter(|s| !s.trim().is_empty() && !s.contains(char::is_control))
+                        .ok_or(("INVALID_ARGUMENTS", "select items must be non-empty names".into()))?;
                     names.push(json!(s));
                 }
                 req.insert("select".into(), Value::Array(names));
@@ -313,7 +312,7 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
                     .ok_or(("INVALID_ARGUMENTS", "id must be a non-empty string".into()))?
                     .trim(),
             };
-            if id.is_empty() {
+            if id.is_empty() || id.contains(char::is_control) {
                 return Err(("INVALID_ARGUMENTS", "id must be a non-empty string".into()));
             }
             req.insert("cmd".into(), json!("run"));
@@ -325,7 +324,8 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
                 None => return Err(("INVALID_ARGUMENTS", "text is required".into())),
                 Some(v) => v
                     .as_str()
-                    .ok_or(("INVALID_ARGUMENTS", "text must be a string".into()))?,
+                    .filter(|s| !s.trim().is_empty() && !s.contains(char::is_control))
+                    .ok_or(("INVALID_ARGUMENTS", "text must be non-blank rename text".into()))?,
             };
             req.insert("cmd".into(), json!("rename_text"));
             req.insert("text".into(), json!(text));
@@ -412,6 +412,9 @@ fn invoke_arke(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str,
     } else {
         let ssh_cfg = env::var("JOONS_SSH_CONFIG").unwrap_or_else(|_| DEFAULT_SSH_CONFIG.into());
         let arke_exe = env::var("JOONS_ARKE_EXE").unwrap_or_else(|_| DEFAULT_ARKE_EXE.into());
+        if arke_exe.trim().is_empty() || arke_exe.contains(['"', '`']) || arke_exe.contains(char::is_control) {
+            return Err(("EXEC_ERROR", "invalid remote arke executable path".into()));
+        }
         let remote_cmd = format!(r#""{arke_exe}" --api -"#);
         let mut c = Command::new("ssh");
         c.args([
@@ -455,11 +458,12 @@ fn invoke_arke(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str,
         let _ = err_tx.send(String::new());
     }
 
-    if let Some(mut stdin) = child.stdin.take() {
-        let line = format!("{payload}\n");
-        let _ = stdin.write_all(line.as_bytes());
-    }
-
+    let mut stdin = child.stdin.take().expect("piped stdin");
+    let line = format!("{payload}\n");
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(stdin.write_all(line.as_bytes()));
+    });
     let deadline = Instant::now() + CALL_TIMEOUT;
     let status = loop {
         match child.try_wait() {
@@ -470,7 +474,11 @@ fn invoke_arke(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str,
                 return Err(("TIMEOUT", "arke command timed out after 15s".into()));
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(25)),
-            Err(e) => return Err(("EXEC_ERROR", format!("wait failed: {e}"))),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(("EXEC_ERROR", format!("wait failed: {e}")));
+            }
         }
     };
 
@@ -485,7 +493,11 @@ fn invoke_arke(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str,
         .max(Duration::from_millis(250));
     let stderr = err_rx.recv_timeout(wait_err).unwrap_or_default();
 
-    interpret_arke_output(status, &stdout, &stderr)
+    let reply = interpret_arke_output(status, &stdout, &stderr)?;
+    rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        .map_err(|_| ("TIMEOUT", "arke input did not close in time".into()))?
+        .map_err(|e| ("EXEC_ERROR", format!("arke input failed: {e}")))?;
+    Ok(reply)
 }
 
 fn call_tool(params: &Value) -> Result<Value, (&'static str, String)> {

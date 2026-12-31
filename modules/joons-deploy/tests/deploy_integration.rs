@@ -548,6 +548,25 @@ fn rejects_tampered_archive_wrong_platform_missing_sig_and_unexpected_entry() {
         None,
     );
 
+    let occupied = tmp.path().join("occupied");
+    fs::create_dir(&occupied).unwrap();
+    let existing = occupied.join("module.json");
+    fs::write(&existing, b"original").unwrap();
+    let result = extract_and_verify_archive(
+        &tar_path,
+        &occupied,
+        &archive_sha,
+        &receipt_sha,
+        "dbdefault/joons-check",
+        commit,
+        "linux-x86_64",
+        false,
+        None,
+        None,
+    );
+    assert_eq!(fs::read(existing).unwrap(), b"original");
+    assert!(result.is_err());
+
     // 1. Tampered archive hash
     let err = extract_and_verify_archive(
         &tar_path,

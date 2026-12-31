@@ -46,9 +46,9 @@ impl Program {
             )));
         }
         let serial = serial.trim();
-        if serial.is_empty() || serial.starts_with('-') || serial.contains('\0') {
+        if serial.is_empty() || serial.starts_with('-') || has_control_chars(serial) {
             return Err(PhoneError::InvalidArgument(
-                "serial must be non-empty and contain neither a leading '-' nor a NUL".into(),
+                "serial must be non-empty without a leading '-' or control characters".into(),
             ));
         }
         Ok(Some(serial))
@@ -408,7 +408,19 @@ pub async fn run_with_serial(
                 "adb swipe requires four nonnegative coordinates and an optional nonnegative duration in milliseconds",
             )
         }
-        "phone.type" if args.len() != 1 || args[0].is_empty() => {
+        "phone.status" | "phone.screenshot" if !args.is_empty() => {
+            Some("fixed adb queries do not accept extra arguments")
+        }
+        "phone.app_launch"
+            if args.len() < 2
+                || args[0].starts_with('-')
+                || !args
+                    .last()
+                    .is_some_and(|s| s.parse::<i32>().is_ok_and(|n| n > 0)) =>
+        {
+            Some("adb monkey requires a package and a positive event count")
+        }
+        "phone.type" if args.len() != 1 || args[0].trim().is_empty() => {
             Some("adb input text requires one nonempty text argument")
         }
         "phone.type" if has_control_chars(&args[0]) => {
@@ -419,7 +431,16 @@ pub async fn run_with_serial(
     if let Some(message) = invalid {
         return Err(PhoneError::InvalidArgument(message.into()));
     }
-    if tool == "phone.app_install" && !args.iter().any(|arg| !arg.trim().is_empty()) {
+    if p.command == "adb"
+        && args
+            .iter()
+            .any(|arg| arg.trim().is_empty() || has_control_chars(arg))
+    {
+        return Err(PhoneError::InvalidArgument(
+            "adb arguments must be non-blank and contain no control characters".into(),
+        ));
+    }
+    if tool == "phone.app_install" && args.last().is_none_or(|arg| arg.starts_with('-')) {
         return Err(PhoneError::InvalidArgument(
             "adb install requires args with an APK path on the target PC".into(),
         ));
@@ -488,27 +509,31 @@ pub async fn run_with_serial(
     if let Some(s) = applied_serial {
         cmd.args(["-s", s]);
     }
-    let output = tokio::time::timeout(
-        Duration::from_secs(60),
-        cmd.args(p.fixed_args)
-            .args(args)
-            .stdin(Stdio::null())
-            .output(),
-    )
-    .await
-    .map_err(|_| {
-        PhoneError::Io(std::io::Error::new(
-            std::io::ErrorKind::TimedOut,
-            format!("{} timed out after 60s", p.name),
-        ))
-    })?
-    .map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            PhoneError::NotInstalled(p.name.to_string(), p.env_key.to_string())
-        } else {
-            PhoneError::Io(e)
-        }
-    })?;
+    cmd.args(p.fixed_args);
+    if matches!(tool, "phone.type" | "phone.app_launch") {
+        // adb shell joins argv into a command parsed again by the device shell.
+        cmd.args(
+            args.iter()
+                .map(|s| format!("'{}'", s.replace('\'', "'\\''"))),
+        );
+    } else {
+        cmd.args(args);
+    }
+    let output = tokio::time::timeout(Duration::from_secs(60), cmd.stdin(Stdio::null()).output())
+        .await
+        .map_err(|_| {
+            PhoneError::Io(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                format!("{} timed out after 60s", p.name),
+            ))
+        })?
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                PhoneError::NotInstalled(p.name.to_string(), p.env_key.to_string())
+            } else {
+                PhoneError::Io(e)
+            }
+        })?;
     let image = if p.tool == "phone.screenshot" {
         screenshot_image(&output.stdout)
     } else {

@@ -147,20 +147,27 @@ async fn program_output<T>(
             ObsidianError::Io(format!("failed to run {program}: {e}"))
         }
     })?;
-    if let Some(data) = stdin_data
-        && let Some(mut stdin) = child.stdin.take()
-    {
-        let _ = stdin.write_all(data.as_bytes()).await;
-        let _ = stdin.shutdown().await;
-    }
+    let stdin_pipe = child.stdin.take();
     let stdout_pipe = child.stdout.take().expect("stdout piped");
     let stderr_pipe = child.stderr.take();
     let fut = async {
-        let (out_res, err_res, status_res) = tokio::join!(
+        let (out_res, err_res, status_res, input_res) = tokio::join!(
             read_stdout(stdout_pipe),
             read_capped_stream(stderr_pipe, OUTPUT_CAP),
-            child.wait()
+            child.wait(),
+            async move {
+                if let (Some(data), Some(mut stdin)) = (stdin_data, stdin_pipe) {
+                    stdin.write_all(data.as_bytes()).await?;
+                    stdin.shutdown().await?;
+                }
+                Ok::<_, std::io::Error>(())
+            }
         );
+        if let Err(error) = input_res
+            && error.kind() != std::io::ErrorKind::BrokenPipe
+        {
+            return Err(error);
+        }
         let (stderr, cut) = err_res?;
         Ok::<_, std::io::Error>((status_res?, out_res?, stderr, cut))
     };
@@ -355,7 +362,10 @@ pub async fn search_cli(
     let limit = parse_limit(limit, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT)?;
     let format = parse_cli_format(format)?;
     let mut args = Vec::new();
-    if let Some(v) = vault.filter(|v| !v.is_empty()) {
+    if let Some(v) = vault {
+        if v.trim().is_empty() || v.contains('\0') {
+            return Err(invalid_path("expected a nonblank CLI vault without NUL"));
+        }
         args.push(format!("vault={v}"));
     }
     args.push("search".into());
@@ -628,6 +638,11 @@ pub async fn search_folder(
     offset: u64,
     folder: Option<&str>,
 ) -> Result<Value> {
+    if pattern.trim().is_empty() || pattern.contains('\0') {
+        return Err(ObsidianError::Invalid(
+            "pattern must be nonblank and contain no NUL".into(),
+        ));
+    }
     let root = vault_root(vault)?;
     let scope = match folder {
         Some(f) if f.trim().is_empty() => {
@@ -818,6 +833,9 @@ fn path_error(path: &Path, e: std::io::Error, vault: bool) -> ObsidianError {
 }
 
 fn vault_root(vault: &str) -> Result<PathBuf> {
+    if vault.trim().is_empty() || vault.contains('\0') {
+        return Err(invalid_path("expected a nonblank vault without NUL"));
+    }
     let root = Path::new(vault);
     let meta = root
         .symlink_metadata()
@@ -1139,10 +1157,7 @@ pub(crate) async fn links_page_with_aliases(
     limit: usize,
     aliases: &std::collections::BTreeMap<String, String>,
 ) -> Result<Value> {
-    let root = Path::new(vault);
-    if !root.metadata().map_err(note_io)?.is_dir() {
-        return Err(ObsidianError::Invalid("expected a vault directory".into()));
-    }
+    let root = &vault_root(vault)?;
     let mut paths = Vec::new();
     visit_markdown_paths(root, |path| paths.push(path)).await?;
     let mut names = std::collections::HashSet::new();
@@ -1637,6 +1652,13 @@ fn malformed_opener_does_not_hide_later_links() {
 }
 #[tokio::test]
 async fn file_is_not_a_vault_folder() {
+    assert!(matches!(
+        links_page(" ", 0, 10).await,
+        Err(ObsidianError::NoteIo {
+            code: "INVALID_PATH",
+            ..
+        })
+    ));
     let d = tempfile::tempdir().unwrap();
     let v = d.path().to_str().unwrap();
     std::fs::write(d.path().join("test.md"), "test").unwrap();
@@ -1691,6 +1713,7 @@ pub fn convert_md_links(text: &str) -> String {
         }
         if bytes[i] == b'['
             && (i == 0 || bytes[i - 1] != b'!')
+            && bytes[..i].iter().rev().take_while(|&&b| b == b'\\').count() % 2 == 0
             && let Some(close) = text[i + 1..line_end]
                 .find(['[', ']', '\r', '\n'])
                 .map(|n| n + 1)
@@ -1699,7 +1722,11 @@ pub fn convert_md_links(text: &str) -> String {
         {
             let label = &text[i + 1..i + close];
             let target = &text[i + close + 2..i + close + end];
-            if target.ends_with(".md") && !target.contains(['/', '\\', '#', '?', ':']) {
+            if target.ends_with(".md")
+                && target.len() > 3
+                && !target.contains(['/', '\\', '#', '?', ':', '|', '[', ']'])
+                && !label.contains('|')
+            {
                 let base = target.strip_suffix(".md").unwrap_or(target);
                 if base == label {
                     out.push_str(&format!("[[{base}]]"));

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ACTION="${1:-}"
+if [ "$#" -ne 1 ]; then ACTION=""; fi
 case "$ACTION" in
   status|on|off|exit) ;;
   *)
@@ -25,7 +26,9 @@ if [ ! -r "$RUNTIME/expected.txt" ]; then
   emit false false unknown "" "NOT_CONFIGURED: expected.txt missing or unreadable"
   exit 1
 fi
-EXPECTED="$(tr -d ' \r\n' < "$RUNTIME/expected.txt")"
+EXPECTED="$(<"$RUNTIME/expected.txt")"
+EXPECTED="${EXPECTED#"${EXPECTED%%[![:space:]]*}"}"
+EXPECTED="${EXPECTED%"${EXPECTED##*[![:space:]]}"}"
 
 check_integrity() {
   for f in mihomo geoip.dat geosite.dat config.yaml; do
@@ -48,7 +51,7 @@ selected_seattle() {
   tun_up || return 1
   local secret now
   secret="$(awk -F"'" '/^secret:/ {print $2; exit}' "$RUNTIME/config.yaml")"
-  now="$(curl -fs --noproxy '*' --max-time 3 -H "Authorization: Bearer $secret" http://127.0.0.1:19091/proxies/EXIT 2>/dev/null | jq -r '.now // empty' || true)"
+  now="$(curl -fs --noproxy '*' --max-time 3 -H "Authorization: Bearer $secret" http://127.0.0.1:19091/proxies/EXIT 2>/dev/null | jq -r '.now // empty')" || return 1
   [ "$now" = "SEATTLE" ]
 }
 
@@ -56,7 +59,8 @@ probe_ip() {
   selected_seattle || return 0
   local url ip
   for url in https://api.ipify.org https://ipv4.icanhazip.com; do
-    ip="$(curl -4 -fs --noproxy '*' --max-time 7 "$url" 2>/dev/null | tr -d ' \r\n' || true)"
+    ip="$(curl -4 -fs --noproxy '*' --max-time 7 "$url" 2>/dev/null)" || continue
+    ip="${ip%$'\r'}"
     if [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
       printf '%s' "$ip"
       return 0
@@ -95,7 +99,10 @@ if ! flock -w 20 9; then
 fi
 
 if [ "$ACTION" = "off" ]; then
-  systemctl stop "$SERVICE" >/dev/null 2>&1 || true
+  if ! systemctl stop "$SERVICE" >/dev/null 2>&1; then
+    emit false false unknown "" "Engine stop failed"
+    exit 1
+  fi
   if ! wait_down; then
     emit false false unknown "" "Tunnel shutdown not confirmed"
     exit 1

@@ -14,9 +14,9 @@ pub const DEFAULT_TAIL_BYTES: usize = 8192;
 pub const MAX_TAIL_BYTES: usize = 65536;
 pub const MAX_LIST_JOBS: usize = 30;
 
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 static JOB_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -187,6 +187,17 @@ fn build_command(
     Ok(cmd)
 }
 
+#[cfg(any(windows, test))]
+fn spawn_windows<T>(mut spawn: impl FnMut(u32) -> std::io::Result<T>) -> std::io::Result<T> {
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    let flags = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
+    match spawn(flags | CREATE_BREAKAWAY_FROM_JOB) {
+        Err(e) if e.raw_os_error() == Some(ERROR_ACCESS_DENIED) => spawn(flags),
+        result => result,
+    }
+}
+
 fn spawn_detached(cmd: &mut Command) -> std::io::Result<std::process::Child> {
     #[cfg(unix)]
     {
@@ -196,9 +207,9 @@ fn spawn_detached(cmd: &mut Command) -> std::io::Result<std::process::Child> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // DETACHED_PROCESS and CREATE_NO_WINDOW are mutually exclusive in CreateProcessW.
-        cmd.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
+        spawn_windows(|flags| cmd.creation_flags(flags).spawn())
     }
+    #[cfg(not(windows))]
     cmd.spawn()
 }
 
@@ -580,6 +591,32 @@ pub fn stop(job_id: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_breakaway_retries_only_access_denied() {
+        for error in [None, Some(5), Some(2)] {
+            let mut attempts = Vec::new();
+            let result = spawn_windows(|flags| {
+                attempts.push(flags);
+                if attempts.len() == 1
+                    && let Some(code) = error
+                {
+                    return Err(std::io::Error::from_raw_os_error(code));
+                }
+                Ok(())
+            });
+            if error == Some(5) {
+                assert_eq!(attempts, [0x0900_0200, 0x0800_0200]);
+            } else {
+                assert_eq!(attempts, [0x0900_0200]);
+            }
+            if error == Some(2) {
+                assert_eq!(result.unwrap_err().raw_os_error(), Some(2));
+            } else {
+                result.unwrap();
+            }
+        }
+    }
 
     #[test]
     fn validate_job_id_rejects_traversal_and_invalid_chars() {

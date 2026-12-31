@@ -51,7 +51,7 @@ pub const PROGRAMS: &[Program] = &[
         name: "DeskDive",
         command: "deskdive",
         env_key: "JOONS_HANDS_DESKDIVE_CMD",
-        description: "Native Rust Computer Use and desktop control via DeskDive (doctor --json, self-check, events --jsonl, capture, OCR, input, stdio MCP). Physical-input pause and local Confirm gates remain enforced; pass confirm=true.",
+        description: "Native Rust Computer Use and desktop control via DeskDive (doctor --json, self-check, events --jsonl, capture, OCR, input, stdio MCP). Physical-input pause and local Confirm gates remain enforced.",
         read_only: false,
     },
     Program {

@@ -498,6 +498,7 @@ pub fn verify_plan_against_pins(plan: &DeployPlan, pins: &PinsCatalog) -> Deploy
         if plat_pin.archive_sha256 != t.archive_sha256
             || plat_pin.receipt_sha256 != t.receipt_sha256
             || plat_pin.asset != t.asset
+            || plat_pin.signature_asset != t.signature_asset
         {
             return Err(DeployError::PinMismatch(format!(
                 "plan digests for target '{}' do not match independent trusted pins",

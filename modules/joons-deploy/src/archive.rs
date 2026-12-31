@@ -113,7 +113,7 @@ fn validate_entry_path(raw: &Path) -> DeployResult<PathBuf> {
         ));
     }
     // JOONS packages are flat at the archive root; reject nested directories.
-    if clean.components().count() != 1 {
+    if clean.components().count() != 1 || clean.to_string_lossy().contains([':', '\\']) {
         return Err(DeployError::ArchiveInvalid(
             "archive contains unexpected nested path".into(),
         ));
@@ -199,15 +199,11 @@ pub fn extract_and_verify_archive(
     let receipt_path = dest_dir.join("receipt.json");
     let module_path = dest_dir.join("module.json");
     let sums_path = dest_dir.join("SHA256SUMS");
-    let license_path = dest_dir.join("LICENSE");
-
-    for req in [&receipt_path, &module_path, &sums_path, &license_path] {
-        if !req.is_file() {
+    let extracted: HashSet<_> = extracted_names.iter().map(String::as_str).collect();
+    for req in ["receipt.json", "module.json", "SHA256SUMS", "LICENSE"] {
+        if !extracted.contains(req) {
             return Err(DeployError::ArchiveInvalid(format!(
-                "missing required package file '{}'",
-                req.file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("unknown")
+                "missing required package file '{req}'"
             )));
         }
     }
@@ -262,10 +258,8 @@ pub fn extract_and_verify_archive(
             manifest.executable, executable
         )));
     }
-    let companions: Vec<String> = receipt
-        .get("companions")
-        .and_then(|v| serde_json::from_value(v.clone()).ok())
-        .unwrap_or_default();
+    let companions: Vec<String> = serde_json::from_value(receipt["companions"].clone())
+        .map_err(|_| DeployError::ArchiveInvalid("invalid receipt companions".into()))?;
 
     // Reject unexpected entries in the archive.
     for name in &extracted_names {
@@ -280,9 +274,14 @@ pub fn extract_and_verify_archive(
     let files_obj = receipt["files"]
         .as_object()
         .ok_or_else(|| DeployError::ArchiveInvalid("receipt missing files map".into()))?;
-    if !files_obj.contains_key("module.json") {
+    let suffix = if exp_os == "windows" { ".exe" } else { "" };
+    if !files_obj.contains_key("module.json")
+        || std::iter::once(executable)
+            .chain(companions.iter().map(String::as_str))
+            .any(|name| !files_obj.contains_key(&format!("{name}{suffix}")))
+    {
         return Err(DeployError::ArchiveInvalid(
-            "receipt.json files map must include module.json".into(),
+            "receipt files must include the manifest and binaries".into(),
         ));
     }
     let mut verified_hashes =
@@ -291,12 +290,12 @@ pub fn extract_and_verify_archive(
         let expected_hash = expected_hash_val
             .as_str()
             .ok_or_else(|| DeployError::ArchiveInvalid("invalid hash in receipt".into()))?;
-        let fpath = dest_dir.join(fname);
-        if !fpath.is_file() {
+        if !extracted.contains(fname.as_str()) {
             return Err(DeployError::ArchiveInvalid(format!(
                 "missing file '{fname}' listed in receipt"
             )));
         }
+        let fpath = dest_dir.join(fname);
         let actual_hash = sha256_file(&fpath)?;
         verified_hashes.insert(fname.clone(), actual_hash.clone());
         if actual_hash != expected_hash {
@@ -315,6 +314,7 @@ pub fn extract_and_verify_archive(
 
     // Verify SHA256SUMS entries match extracted files.
     let sums_text = fs::read_to_string(&sums_path)?;
+    let mut checked = HashSet::new();
     for line in sums_text.lines().filter(|l| !l.trim().is_empty()) {
         let mut parts = line.split_whitespace();
         let sum = parts
@@ -323,6 +323,11 @@ pub fn extract_and_verify_archive(
         let fname = parts
             .next()
             .ok_or_else(|| DeployError::ArchiveInvalid("malformed SHA256SUMS filename".into()))?;
+        if !extracted.contains(fname) || parts.next().is_some() || !checked.insert(fname) {
+            return Err(DeployError::ArchiveInvalid(
+                "invalid SHA256SUMS entry".into(),
+            ));
+        }
         let fpath = dest_dir.join(fname);
         let actual_hash = match verified_hashes.get(fname) {
             Some(cached) if fpath.is_file() => cached.clone(),
@@ -340,6 +345,10 @@ pub fn extract_and_verify_archive(
         }
     }
 
+    if !checked.contains("receipt.json") || files_obj.keys().any(|f| !checked.contains(f.as_str()))
+    {
+        return Err(DeployError::ArchiveInvalid("incomplete SHA256SUMS".into()));
+    }
     Ok(VerifiedPackage { receipt, manifest })
 }
 
@@ -388,7 +397,7 @@ fn extract_tar_gz(archive_path: &Path, dest_dir: &Path) -> DeployResult<Vec<Stri
             ));
         }
         let out_path = dest_dir.join(&rel);
-        let mut out_file = File::create(&out_path)?;
+        let mut out_file = File::create_new(&out_path)?;
         let copied = copy_bounded(&mut entry, &mut out_file, MAX_EXTRACTED_BYTES - total_bytes)?;
         total_bytes = total_bytes.saturating_add(copied);
         names.push(name);
@@ -434,7 +443,7 @@ fn extract_zip(archive_path: &Path, dest_dir: &Path) -> DeployResult<Vec<String>
             )));
         }
         let out_path = dest_dir.join(&rel);
-        let mut out_file = File::create(&out_path)?;
+        let mut out_file = File::create_new(&out_path)?;
         let copied = copy_bounded(&mut entry, &mut out_file, MAX_EXTRACTED_BYTES - total_bytes)?;
         total_bytes = total_bytes.saturating_add(copied);
         names.push(name);

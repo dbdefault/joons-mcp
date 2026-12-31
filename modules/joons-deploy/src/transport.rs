@@ -271,6 +271,16 @@ fn sanitize_cache_key(raw: &str) -> String {
         .collect()
 }
 
+#[tokio::test]
+async fn rejects_asset_outside_download_cache() {
+    let tmp = tempfile::tempdir().unwrap();
+    let outside = tmp.path().join("outside");
+    fs::write(&outside, b"original").unwrap();
+    let asset = outside.to_str().unwrap();
+    let result = acquire_artifact("org/repo", "v1", asset, None, tmp.path(), 1).await;
+    assert!(matches!(result, Err(DeployError::Input(_))));
+}
+
 pub async fn acquire_artifact(
     repository: &str,
     tag: &str,
@@ -286,6 +296,11 @@ pub async fn acquire_artifact(
             ));
         }
         return Ok(local.to_path_buf());
+    }
+    if Path::new(asset).file_name().and_then(|s| s.to_str()) != Some(asset)
+        || asset.contains(['\\', ':', '*', '?', '[', ']'])
+    {
+        return Err(DeployError::Input("invalid release asset name".into()));
     }
     let scoped_dir = download_dir.join(format!(
         "{}_{}",

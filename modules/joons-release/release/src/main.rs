@@ -90,13 +90,14 @@ fn verify(dir: &Path, pin: Option<&str>) -> Result<Value> {
         "build mismatch"
     );
     let exe_name = filename(&module.executable);
-    let source_ref = r["commit"]
+    let commit = r["commit"]
         .as_str()
-        .map(|c| format!("{}@{c}", module.repository));
+        .filter(|s| !s.trim().is_empty())
+        .context("missing commit")?;
     Ok(json!({
         "ok": true,
-        "commit": r["commit"],
-        "source_ref": source_ref,
+        "commit": commit,
+        "source_ref": format!("{}@{commit}", module.repository),
         "revision": r["revision"],
         "receipt": hash,
         "executable": module.executable,
@@ -682,6 +683,10 @@ mod tests {
         assert!(verify(d, Some("bad")).is_err());
         fs::write(d.join(filename("joons-release")), "oops")?;
         assert!(verify(d, Some(&pin)).is_err());
+        fs::write(d.join(filename("joons-release")), "joons-release")?;
+        r["commit"] = Value::Null;
+        save(&d.join("receipt.json"), &r)?;
+        assert!(verify(d, None).is_err());
         Ok(())
     }
     #[test]

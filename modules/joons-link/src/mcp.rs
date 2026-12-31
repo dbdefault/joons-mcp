@@ -282,6 +282,13 @@ impl ServerHandler for LinkServer {
             .ok_or_else(|| {
                 ErrorData::invalid_params(format!("unknown tool '{}'", request.name), None)
             })?;
+        let schema = schema_for(def);
+        if args
+            .keys()
+            .any(|key| schema["properties"].get(key).is_none())
+        {
+            return Err(ErrorData::invalid_params("unsupported argument", None));
+        }
         if def.read_only
             && let Some(probe) = probe_response(def.name)
         {
@@ -321,10 +328,10 @@ impl ServerHandler for LinkServer {
     }
 }
 
-const ACTION_FORMAT: &str =
+pub(crate) const ACTION_FORMAT: &str =
     "action must not contain whitespace, controls or empty dot-separated segments.";
 
-fn validate_action(action: &str) -> Result<(), ErrorData> {
+pub(crate) fn validate_action(action: &str) -> Result<(), ErrorData> {
     if action.is_empty()
         || action.chars().any(|c| c.is_whitespace() || c.is_control())
         || action.starts_with('.')

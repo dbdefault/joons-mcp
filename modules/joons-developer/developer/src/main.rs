@@ -196,7 +196,10 @@ fn invalid_arguments(
     arguments: Option<&serde_json::Map<String, Value>>,
 ) -> Option<Value> {
     let schema = router.get(tool)?.input_schema.as_ref().clone();
-    let schema = Value::Object(schema);
+    let mut schema = Value::Object(schema);
+    if schema["properties"].get("args").is_some() {
+        schema["additionalProperties"] = json!(false);
+    }
     let validator = jsonschema::validator_for(&schema).ok()?;
     let instance = Value::Object(arguments.cloned().unwrap_or_default());
     let error = validator.iter_errors(&instance).next()?;
@@ -688,6 +691,17 @@ mod tests {
         }
 
         let unknown = json!({"topci": "tools"});
+        for tool in [
+            "developer.forecall",
+            "developer.promptfoo",
+            "developer.deny",
+        ] {
+            let typo = json!({"arg": ["--help"]});
+            assert_eq!(
+                invalid_arguments(&router, tool, typo.as_object()).unwrap()["field"],
+                "arg"
+            );
+        }
         assert_eq!(
             invalid_arguments(&router, "developer.guide", unknown.as_object()).unwrap()["field"],
             "topci"

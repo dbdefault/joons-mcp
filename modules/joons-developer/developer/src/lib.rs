@@ -42,7 +42,8 @@ pub fn info() -> Value {
 pub fn guide(topic: Option<&str>) -> Value {
     match topic {
         Some(t) if !matches!(t, "tools" | "grill-me") => {
-            json!({"ok":false,"error_code":"INVALID_ARGUMENT","supported_topics":["grill-me","tools"]})
+            json!({"ok":false,"error_code":"INVALID_ARGUMENT","field":"topic",
+                "message":"topic must be grill-me or tools","supported_topics":["grill-me","tools"]})
         }
         Some("tools") => {
             json!({"ok":true,"guide":"tools","when":"stuck choosing or calling a developer tool","text":include_str!("../../docs/dev-tools.md")})
@@ -75,6 +76,19 @@ pub async fn run_external_program(
     cwd: Option<&str>,
 ) -> Value {
     let started = std::time::Instant::now();
+    if let Some((index, _)) = args
+        .iter()
+        .enumerate()
+        .find(|(index, arg)| arg.contains('\0') || *index == 0 && arg.trim().is_empty())
+    {
+        let message = format!("args[{index}] must not be blank or contain NUL");
+        return json!({
+            "ok": false, "program": program, "exit_code": null,
+            "stdout": "", "stderr": "", "elapsed_ms": 0,
+            "error_code": "INVALID_ARGUMENTS", "field": "args",
+            "error": message, "message": message,
+        });
+    }
     let mut cmd = background_async(program);
     cmd.args(prefix).args(args).stdin(Stdio::null());
     if let Some(dir) = cwd {
@@ -137,7 +151,7 @@ pub async fn run_external_program(
         Err(_) => json!({
             "ok": false, "program": program, "exit_code": null,
             "stdout": "", "stderr": "", "elapsed_ms": elapsed_ms,
-            "error": "timed out after 600s",
+            "error_code": "TIMEOUT", "error": "timed out after 600s",
         }),
     }
 }
