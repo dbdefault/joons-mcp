@@ -72,6 +72,73 @@
         "required": [],
         "additionalProperties": false
       }
+    },
+    {
+      "tool": "exec.start",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Required. Nonblank command line, passed to the shell"
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Optional. Working directory (must exist)"
+          },
+          "shell": {
+            "type": "string",
+            "description": "Optional. powershell, pwsh, cmd, bash or sh (default: powershell on Windows, bash on Linux)"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "tool": "exec.status",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "probe",
+          "tool"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "probe": {
+            "const": true
+          },
+          "tool": {
+            "const": "exec.status"
+          }
+        }
+      }
+    },
+    {
+      "tool": "exec.stop",
+      "metadata_only": true,
+      "arguments": {},
+      "schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Required. Job ID returned by exec.start"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      }
     }
   ]
 }

@@ -7,6 +7,7 @@
 //! ranking or judging. Remote routing (`target_pc`) is injected
 //! by the gateway; this module always executes locally.
 
+pub mod jobs;
 pub mod mcp;
 pub mod tools;
 

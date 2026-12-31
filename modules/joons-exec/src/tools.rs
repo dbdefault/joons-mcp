@@ -15,6 +15,8 @@ pub const MAX_TIMEOUT_MS: u64 = 600_000;
 pub enum ExecError {
     #[error("{0}")]
     Invalid(String),
+    #[error("{0}")]
+    NotFound(String),
     #[error("shell '{0}' is not installed or not on PATH")]
     MissingShell(String),
     #[error("{0}")]
@@ -80,7 +82,7 @@ pub fn default_shell() -> &'static str {
 /// is passed as one final argument. PowerShell, pwsh and cmd receive
 /// a UTF-8 encoding prefix so redirected stdout/stderr are not left
 /// on the Windows OEM/ANSI code page.
-fn shell_invocation(shell: &str) -> Result<(&'static str, &'static [&'static str])> {
+pub(crate) fn shell_invocation(shell: &str) -> Result<(&'static str, &'static [&'static str])> {
     match shell {
         "powershell" => Ok(("powershell", &["-NoProfile", "-NonInteractive", "-Command"])),
         "pwsh" => Ok(("pwsh", &["-NoProfile", "-NonInteractive", "-Command"])),
@@ -96,7 +98,7 @@ fn shell_invocation(shell: &str) -> Result<(&'static str, &'static [&'static str
 /// UTF-8 without BOM. Windows PowerShell 5.1 otherwise writes
 /// redirected streams in the OEM/ANSI code page (CP949 on Korean
 /// Windows), which UTF-8 decoding then garbles.
-const POWERSHELL_UTF8_PREFIX: &str = "$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = (New-Object System.Text.UTF8Encoding $false);\n";
+pub(crate) const POWERSHELL_UTF8_PREFIX: &str = "$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = (New-Object System.Text.UTF8Encoding $false);\n";
 
 /// Prefix native Windows shells so console and pipeline output use
 /// UTF-8. The caller's command text is appended unchanged.

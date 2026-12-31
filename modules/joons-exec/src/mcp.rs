@@ -9,6 +9,7 @@ use rmcp::service::{RequestContext, RoleServer};
 use rmcp::{ServerHandler, ServiceExt, transport::stdio};
 use serde_json::{Map, Value, json};
 
+use crate::jobs;
 use crate::tools::{self, ExecError};
 use crate::{MODULE, REVISION};
 
@@ -89,6 +90,52 @@ const TOOLS: &[ToolDef] = &[
         description: "Report environment names or presence. All values are redacted except validated OS, PROCESSOR_ARCHITECTURE and NUMBER_OF_PROCESSORS on explicit lookup. Requires user approval.",
         props: &[("name", "string", "Variable name; omit for all variables")],
         required: &[],
+        read_only: false,
+    },
+    ToolDef {
+        name: "exec.start",
+        description: "Start one approved command as a detached background job that survives after this MCP process exits. Required argument: command. Optional arguments: cwd and shell. Returns job_id, pid, shell, cwd, log_dir and started_at.",
+        props: &[
+            (
+                "command",
+                "string",
+                "Required. Nonblank command line, passed to the shell",
+            ),
+            ("cwd", "string", "Optional. Working directory (must exist)"),
+            (
+                "shell",
+                "string",
+                "Optional. powershell, pwsh, cmd, bash or sh (default: powershell on Windows, bash on Linux)",
+            ),
+        ],
+        required: &["command"],
+        read_only: false,
+    },
+    ToolDef {
+        name: "exec.status",
+        description: "Inspect detached background jobs started by exec.start. Optional arguments: job_id and tail_bytes. When job_id is omitted, lists up to 30 most recent jobs. When job_id is given, checks OS process liveness, exit_code and log tails.",
+        props: &[
+            (
+                "job_id",
+                "string",
+                "Optional. Job ID returned by exec.start; omit to list recent jobs",
+            ),
+            (
+                "tail_bytes",
+                "integer",
+                "Optional. Bytes to read from the end of stdout.log and stderr.log (default 8192, max 65536)",
+            ),
+        ],
+        required: &[],
+        read_only: true,
+    },
+    ToolDef {
+        name: "exec.stop",
+        description: "Stop a running detached background job started by exec.start. Required argument: job_id.",
+        props: &[
+            ("job_id", "string", "Required. Job ID returned by exec.start"),
+        ],
+        required: &["job_id"],
         read_only: false,
     },
 ];
@@ -235,7 +282,10 @@ fn exec_run_description_and_schema_mark_required_and_optional_arguments() {
 
 fn map_err(e: ExecError) -> ErrorData {
     match e {
-        ExecError::Invalid(m) => ErrorData::invalid_params(m, None),
+        ExecError::Invalid(m) => {
+            invalid_argument(m, json!({"error_code": "INVALID_ARGUMENTS"}))
+        }
+        ExecError::NotFound(m) => invalid_argument(m, json!({"error_code": "NOT_FOUND"})),
         ExecError::MissingShell(p) => {
             ErrorData::internal_error(format!("shell '{p}' is not installed or not on PATH"), None)
         }
@@ -267,6 +317,20 @@ impl ServerHandler for ExecServer {
         if request.name == "exec.which" {
             nonblank_arg(&args, "name")?;
         }
+        let status_tail_bytes = if request.name == "exec.status" {
+            opt_arg(&args, "job_id")?;
+            match args.get("tail_bytes") {
+                None => None,
+                Some(v) => Some(v.as_u64().ok_or_else(|| {
+                    invalid_argument(
+                        "tail_bytes must be a non-negative integer".to_string(),
+                        json!({"error_code": "INVALID_ARGUMENTS", "field": "tail_bytes", "received": v}),
+                    )
+                })?),
+            }
+        } else {
+            None
+        };
         if TOOLS
             .iter()
             .any(|d| d.name == request.name.as_ref() && d.read_only)
@@ -295,6 +359,13 @@ impl ServerHandler for ExecServer {
             }
             "exec.which" => tools::which(arg(&args, "name")?),
             "exec.env" => tools::env(opt_arg(&args, "name")?),
+            "exec.start" => jobs::start(
+                nonblank_arg(&args, "command")?,
+                opt_arg(&args, "cwd")?,
+                opt_arg(&args, "shell")?,
+            ),
+            "exec.status" => jobs::status(opt_arg(&args, "job_id")?, status_tail_bytes),
+            "exec.stop" => jobs::stop(nonblank_arg(&args, "job_id")?),
             other => {
                 return Err(ErrorData::invalid_params(
                     format!("unknown tool '{other}'"),

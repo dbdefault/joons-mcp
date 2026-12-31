@@ -65,6 +65,73 @@
         "required": [],
         "additionalProperties": false
       }
+    },
+    {
+      "category": "Exec/Jobs",
+      "description": "Start one approved command as a detached background job that survives after this MCP process exits. Required argument: command. Optional arguments: cwd and shell. Returns job_id, pid, shell, cwd, log_dir and started_at.",
+      "id": "exec.start",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Required. Nonblank command line, passed to the shell"
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Optional. Working directory (must exist)"
+          },
+          "shell": {
+            "type": "string",
+            "description": "Optional. powershell, pwsh, cmd, bash or sh (default: powershell on Windows, bash on Linux)"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Exec/Jobs",
+      "description": "Inspect detached background jobs started by exec.start. Optional arguments: job_id and tail_bytes. When job_id is omitted, lists up to 30 most recent jobs. When job_id is given, checks OS process liveness, exit_code and log tails.",
+      "id": "exec.status",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Optional. Job ID returned by exec.start; omit to list recent jobs"
+          },
+          "tail_bytes": {
+            "type": "integer",
+            "description": "Optional. Bytes to read from the end of stdout.log and stderr.log (default 8192, max 65536)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "category": "Exec/Jobs",
+      "description": "Stop a running detached background job started by exec.start. Required argument: job_id.",
+      "id": "exec.stop",
+      "metadata_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Required. Job ID returned by exec.start"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      }
     }
   ],
   "transport": "stdio"

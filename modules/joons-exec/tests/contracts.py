@@ -35,13 +35,19 @@ def test_server():
             rpc(proc, "notifications/initialized", {})
             tools = rpc(proc, "tools/list", {}, 2)["result"]["tools"]
             catalog = {t["name"]: t for t in tools}
-            assert set(catalog) == {"exec.env", "exec.which", "exec.run"}
+            assert set(catalog) == {"exec.env", "exec.which", "exec.run", "exec.start", "exec.status", "exec.stop"}
             assert catalog["exec.which"]["inputSchema"]["required"] == ["name"]
+            assert catalog["exec.start"]["inputSchema"]["required"] == ["command"]
+            assert catalog["exec.status"]["inputSchema"]["required"] == []
+            assert catalog["exec.stop"]["inputSchema"]["required"] == ["job_id"]
             for tool, args in (("exec.env", {"name": None}), ("exec.env", {"name": False}),
                                ("exec.env", {"nam": "typo"}), ("exec.which", {}),
                                ("exec.which", {"name": "   "}),
                                ("exec.run", {"command": "", "cwd": 23}),
-                               ("exec.run", {"command": "", "shell": None})):
+                               ("exec.run", {"command": "", "shell": None}),
+                               ("exec.start", {"command": "   "}),
+                               ("exec.status", {"tail_bytes": "bad"}),
+                               ("exec.stop", {"job_id": "   "})):
                 result = rpc(proc, "tools/call", {"name": tool, "arguments": args}, 3)
                 assert result["error"]["code"] == -32602
             blank = rpc(proc, "tools/call", {"name": "exec.which",
@@ -52,6 +58,10 @@ def test_server():
             result = rpc(proc, "tools/call", {"name": "exec.which",
                          "arguments": {"name": "fixture"}}, 4)
             assert result["result"]["structuredContent"]["probe"] is True
+            status_probe = rpc(proc, "tools/call", {"name": "exec.status",
+                               "arguments": {}}, 5)
+            assert status_probe["result"]["structuredContent"]["probe"] is True
+            assert status_probe["result"]["structuredContent"]["tool"] == "exec.status"
             schema = catalog["exec.run"]["inputSchema"]
             assert schema["required"] == ["command"]
             assert schema["properties"]["command"]["description"].startswith("Required.")
@@ -65,7 +75,7 @@ def test_server():
             proc.stdin.close()
             assert proc.wait(timeout=10) == 0
         assert not list(Path(tmp).iterdir())
-    print("Exec: 3 tools, 7 invalid inputs, isolated lookup and output limits")
+    print("Exec: 6 tools, 10 invalid inputs, isolated lookup and output limits")
 
 
 if __name__ == "__main__":
