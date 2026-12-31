@@ -45,9 +45,9 @@ JOONS 3.0 MCP는 여러 대의 PC와 서버에 흩어진 검색, 파일, 지식 
 
 ## 상세 문서 안내
 
-- **[모듈별 상세 기능 매뉴얼 (`docs/MODULES_MANUAL.md`)](docs/MODULES_MANUAL.md)**: 17개 모듈 각각의 역할, 전체 MCP 도구 목록과 기능 설명, 필요 외부 도구, 설정 방법을 상세히 정리했습니다.
+- **[모듈별 상세 기능 매뉴얼 (`docs/MODULES_MANUAL.md`)](docs/MODULES_MANUAL.md)**: 18개 모듈 각각의 역할, 전체 MCP 도구 목록과 기능 설명, 필요 외부 도구, 설정 방법을 상세히 정리했습니다.
 - **[시스템 아키텍처 및 운영 가이드 (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)**: 게이트웨이 라우팅 구조, `target_pc` 원격 실행 모델, 보안 및 오류 처리 원칙을 설명합니다.
-- **[모듈 매니페스트 (`modules.json`)](modules.json)**: 자동화 스크립트에서 참조할 수 있는 17개 모듈의 카테고리, 경로, 릴리스 태그 목록입니다.
+- **[모듈 매니페스트 (`modules.json`)](modules.json)**: 자동화 스크립트에서 참조할 수 있는 18개 모듈의 카테고리, 경로, 릴리스 태그 목록입니다.
 
 ## 빠른 시작
 
@@ -58,13 +58,13 @@ JOONS 3.0 MCP는 여러 대의 PC와 서버에 흩어진 검색, 파일, 지식 
 git clone https://github.com/dbdefault/joons-mcp.git
 cd joons-mcp
 
-# 2. 포함된 17개 모듈 목록 확인
+# 2. 포함된 18개 모듈 목록 확인
 python scripts/build-all.py --list
 
 # 3. 원하는 모듈만 선택 빌드
 python scripts/build-all.py --only joons-gateway joons-files joons-search
 
-# 4. 전체 17개 모듈 일괄 릴리스 빌드
+# 4. 전체 18개 모듈 일괄 릴리스 빌드
 python scripts/build-all.py
 
 # 5. 특정 모듈 단위 테스트 실행

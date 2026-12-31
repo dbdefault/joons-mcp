@@ -1,11 +1,12 @@
-# JOONS 3.0 MCP 모듈별 상세 기능 매뉴얼
+# JOONS 3.0 MCP 모듈별 상세 기능 매뉴얼 (Compact Edition)
 
-이 문서는 JOONS 3.0 MCP 통합 전체판(`dbdefault/joons-mcp`)에 포함된 **17개 오픈 모듈**의 역할, 제공 MCP 도구, 지원 환경, 외부 의존성 및 설정 방법을 상세히 설명합니다.
+이 문서는 JOONS 3.0 MCP 콤팩트 통합 전체판(`dbdefault/joons-mcp`)에 포함된 **콤팩트 메뉴(`compact/`)** 와 **18개 오픈 모듈**의 역할, 제공 MCP 도구, 지원 환경, 외부 의존성 및 설정 방법을 상세히 설명합니다.
 
 ---
 
 ## 목차
 
+0. [콤팩트 점진 공개 메뉴 — `compact/compact_menu.mjs`](#0-compact-menu)
 1. [코어 게이트웨이 — `joons-gateway`](#1-joons-gateway)
 2. [검색·수집 — `joons-search`](#2-joons-search)
 3. [파일 시스템 — `joons-files`](#3-joons-files)
@@ -15,14 +16,27 @@
 7. [개발 도구 모음 — `joons-developer`](#7-joons-developer)
 8. [명령 실행 — `joons-exec`](#8-joons-exec)
 9. [데스크톱·브라우저·화면 제어 — `joons-hands`](#9-joons-hands)
-10. [데스크톱 미디어 재생·뷰어 — `joons-mpv`](#10-joons-mpv)
+10. [데스크톱 미디어 재생 — `joons-mpv`](#10-joons-mpv)
 11. [모바일 기기 제어 — `joons-phone`](#11-joons-phone)
 12. [스마트폰 브리지 — `joons-link`](#12-joons-link)
 13. [호스트·네트워크 점검 — `joons-check`](#13-joons-check)
 14. [배포 버전·계획 관리 — `joons-deploy`](#14-joons-deploy)
 15. [릴리스 빌드·검증 — `joons-release`](#15-joons-release)
 16. [VPN 제어 — `joons-vpn`](#16-joons-vpn)
-17. [통합 이메일 — `joons-mail` (Hyperbox)](#17-joons-mail)
+17. [통합 이메일 — `joons-mail` (Hyperbox + SMTP)](#17-joons-mail)
+18. [데스크톱 이미지·동영상 뷰어 — `joons-mimageviewer`](#18-joons-mimageviewer)
+
+---
+
+## 0. `compact/compact_menu.mjs` <a id="0-compact-menu"></a>
+
+- **경로**: `compact/compact_menu.mjs` · **테스트**: `compact/compact_menu.test.mjs` (`node --test`)
+- **역할**: 초기 `tools/list` 응답을 414개 도구(~520 KB)에서 **18개 카테고리 도구(~9.5 KB)**로 압축하면서 하위 도구 100%를 누락 없이 호출하게 해 주는 점진 공개(Progressive Disclosure) 레이어입니다.
+- **사용 패턴**:
+  - `{}` → 카테고리 내 도구 목록·한 줄 요약·필수 인수·가용 여부 반환
+  - `{ "tool": "viewer.status", "describe": true }` → 원본 전체 설명·`inputSchema` 반환
+  - `{ "tool": "viewer.status", "arguments": {} }` → 실제 게이트웨이 실행 파이프라인으로 전달
+- **활성화 경로**: `/mcp/compact`, `/mcp?mode=compact`, 또는 HTTP 헤더 `X-JOONS-Menu: compact`
 
 ---
 
@@ -412,5 +426,31 @@ Rust 기반 오픈소스 이메일 클라이언트 **Hyperbox**(`daedlock/hyperb
 ### 설정 및 운영 참고
 - `HYPERBOX_BIN`: Hyperbox 실행 파일 경로(미지정 시 Linux `/opt/hyperbox/opt/hyperbox/usr/bin/hyperbox`, Windows `%LOCALAPPDATA%\Programs\Hyperbox\Hyperbox.exe` 자동 탐색)
 - `HYPERBOX_MCP_KEY`: Hyperbox `Settings > AI`에서 에이전트 연결 허용 후 발급한 키(환경변수로만 주입)
+- **승인 기반 SMTP 발송 보조 (`scripts/smtp_send.py`)**: `JOONS_MAIL_SMTP_CONFIG`(기본 `/var/lib/j3gateway/mail-smtp.json`, 권한 `0600`)와 `JOONS_MAIL_SEND_LEDGER`를 사용해 `approve_send=true` 명시 승인, `idempotency_key` 중복 차단, 10분 동일 본문 재발송 방지, 최대 20 MiB 첨부 제한, 오류 시 비밀번호 마스킹을 적용합니다.
 - 헤드리스 Linux 서버(예: Ubuntu 서버)에서 Hyperbox 본체를 상시 실행할 때는 Qt `xcb` 플러그인을 위해 `xvfb-run`과 `libxcb-cursor0`가 필요합니다.
+
+---
+
+## 18. `joons-mimageviewer`
+
+- **카테고리**: 데스크톱·미디어 (`desktop`)
+- **경로**: `modules/joons-mimageviewer` · **개별 저장소**: https://github.com/dbdefault/joons-mimageviewer
+- **지원 OS**: Windows (시애틀 게이트웨이에서는 SSH stdio 래퍼를 통해 원격 연결)
+
+### 역할
+고속 Rust GPU 이미지·RAW·동영상 뷰어 **mImageViewer**(한국어 UI 포크: https://github.com/dbdefault/mimageviewer)의 CLI(`mimageviewer.exe`)와 내장 네이티브 MCP 서버(`mimageviewer-mcp.exe`)를 투명하게 연결하는 얇은 Rust stdio MCP 어댑터입니다. 자체 디코더나 중복 로직을 두지 않고 mImageViewer에 내장된 FFmpeg 7.1.1(H.264/HEVC/AV1/VVC/VP9/ProRes/AAC/Opus/FLAC/DTS 등 32종 코덱)과 LibRaw·PDFium·네이티브 MCP 기능을 그대로 활용합니다.
+
+### 제공 도구 (5개)
+- `viewer.status`: `mimageviewer.exe`, `mimageviewer-mcp.exe`, `data` 디렉터리, `avcodec-61.dll` 존재 여부 및 실행 상태 점검
+- `viewer.open`: 지정한 이미지·RAW·동영상·압축 파일 또는 폴더 경로를 검증한 뒤 `mimageviewer.exe`로 즉시 열기
+- `viewer.extensions`: mImageViewer가 지원하는 이미지·카메라 RAW 및 동영상 확장자 목록 조회
+- `viewer.mcp_list`: 내장 `mimageviewer-mcp.exe --data-dir <dir>`에 표준 MCP 핸드셰이크 후 전체 네이티브 도구 목록을 동적으로 조회
+- `viewer.mcp_call`: `{ tool, arguments }`를 `mimageviewer-mcp.exe`로 투명하게 전달해 즐겨찾기, 설정, 사운드, 도움말 검색 등 내장 MCP 기능을 직접 호출
+
+### 설정 및 실행
+- `JOONS_MIMAGEVIEWER_EXE`: `mimageviewer.exe` 경로(미지정 시 `%LOCALAPPDATA%\Programs\RustViewers\mImageViewer\mimageviewer.exe` 또는 PATH 탐색)
+- `JOONS_MIMAGEVIEWER_MCP_EXE`: `mimageviewer-mcp.exe` 경로(미지정 시 실행 파일 옆 자동 탐색)
+- `JOONS_MIMAGEVIEWER_DATA_DIR`: 데이터 디렉터리 경로(미지정 시 실행 파일 옆 `data` 폴더)
+- 콤팩트 메뉴에서는 `joons_mimageviewer` 카테고리로 노출됩니다.
+
 
