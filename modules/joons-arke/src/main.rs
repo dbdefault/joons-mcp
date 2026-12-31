@@ -4,7 +4,7 @@ use std::io::{self, BufRead, Read, Write};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-const DEFAULT_ARKE_EXE: &str = r"%LOCALAPPDATA%\Programs\Arke\arke.exe";
+const DEFAULT_ARKE_EXE: &str = r"arke.exe";
 const DEFAULT_SSH_CONFIG: &str = "/var/lib/j3gateway/.ssh/config";
 const CALL_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -164,9 +164,16 @@ fn is_absolute_windows_path(p: &str) -> bool {
 
 fn is_remote_path(p: &str) -> bool {
     ["sftp://", "ftp://", "webdav://"].iter().any(|scheme| {
-        p.len() > scheme.len()
-            && p.get(..scheme.len())
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+        let Some(prefix) = p.get(..scheme.len()) else {
+            return false;
+        };
+        if !prefix.eq_ignore_ascii_case(scheme) {
+            return false;
+        }
+        let rest = &p[scheme.len()..];
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+        let host = authority.rsplit('@').next().unwrap_or(authority);
+        !host.trim().is_empty()
     })
 }
 
@@ -185,11 +192,30 @@ fn validate_path(p: &str, allow_remote: bool) -> Result<(), (&'static str, Strin
     ))
 }
 
+fn reject_unknown_keys(
+    name: &str,
+    args: &Value,
+    allowed: &[&str],
+) -> Result<(), (&'static str, String)> {
+    if let Some(obj) = args.as_object() {
+        for key in obj.keys() {
+            if !allowed.contains(&key.as_str()) {
+                return Err((
+                    "INVALID_ARGUMENTS",
+                    format!("unknown argument {key:?} for {name}"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, String)> {
     let mut req = serde_json::Map::new();
     req.insert("v".into(), json!(1));
     match name {
         "arke.state" => {
+            reject_unknown_keys(name, args, &["pc", "selection"])?;
             req.insert("cmd".into(), json!("state"));
             if let Some(sel) = args.get("selection") {
                 let b = sel
@@ -199,25 +225,37 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
             }
         }
         "arke.commands" => {
+            reject_unknown_keys(name, args, &["pc"])?;
             req.insert("cmd".into(), json!("commands"));
         }
         "arke.search" => {
-            let q = args
-                .get("query")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or(("INVALID_ARGUMENTS", "query is required".into()))?;
+            reject_unknown_keys(name, args, &["pc", "query", "path", "kind", "limit"])?;
+            let q = match args.get("query") {
+                None => return Err(("INVALID_ARGUMENTS", "query is required".into())),
+                Some(v) => v
+                    .as_str()
+                    .ok_or(("INVALID_ARGUMENTS", "query must be a non-empty string".into()))?
+                    .trim(),
+            };
+            if q.is_empty() {
+                return Err(("INVALID_ARGUMENTS", "query must be a non-empty string".into()));
+            }
             req.insert("cmd".into(), json!("search"));
             req.insert("query".into(), json!(q));
-            if let Some(p) = args.get("path").and_then(Value::as_str) {
-                let p = p.trim();
+            if let Some(v) = args.get("path") {
+                let p = v
+                    .as_str()
+                    .ok_or(("INVALID_ARGUMENTS", "path must be a string".into()))?
+                    .trim();
                 if !p.is_empty() {
                     validate_path(p, false)?;
                     req.insert("path".into(), json!(p));
                 }
             }
-            if let Some(k) = args.get("kind").and_then(Value::as_str) {
+            if let Some(v) = args.get("kind") {
+                let k = v
+                    .as_str()
+                    .ok_or(("INVALID_ARGUMENTS", "kind must be 'file' or 'folder'".into()))?;
                 if k != "file" && k != "folder" {
                     return Err(("INVALID_ARGUMENTS", "kind must be 'file' or 'folder'".into()));
                 }
@@ -232,12 +270,17 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
             }
         }
         "arke.open" => {
-            let p = args
-                .get("path")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or(("INVALID_ARGUMENTS", "path is required".into()))?;
+            reject_unknown_keys(name, args, &["pc", "path", "new_tab", "select"])?;
+            let p = match args.get("path") {
+                None => return Err(("INVALID_ARGUMENTS", "path is required".into())),
+                Some(v) => v
+                    .as_str()
+                    .ok_or(("INVALID_ARGUMENTS", "path must be a non-empty string".into()))?
+                    .trim(),
+            };
+            if p.is_empty() {
+                return Err(("INVALID_ARGUMENTS", "path must be a non-empty string".into()));
+            }
             validate_path(p, true)?;
             req.insert("cmd".into(), json!("open"));
             req.insert("path".into(), json!(p));
@@ -262,20 +305,28 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
             }
         }
         "arke.run" => {
-            let id = args
-                .get("id")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or(("INVALID_ARGUMENTS", "id is required".into()))?;
+            reject_unknown_keys(name, args, &["pc", "id"])?;
+            let id = match args.get("id") {
+                None => return Err(("INVALID_ARGUMENTS", "id is required".into())),
+                Some(v) => v
+                    .as_str()
+                    .ok_or(("INVALID_ARGUMENTS", "id must be a non-empty string".into()))?
+                    .trim(),
+            };
+            if id.is_empty() {
+                return Err(("INVALID_ARGUMENTS", "id must be a non-empty string".into()));
+            }
             req.insert("cmd".into(), json!("run"));
             req.insert("id".into(), json!(id));
         }
         "arke.rename_text" => {
-            let text = args
-                .get("text")
-                .and_then(Value::as_str)
-                .ok_or(("INVALID_ARGUMENTS", "text is required".into()))?;
+            reject_unknown_keys(name, args, &["pc", "text", "caret"])?;
+            let text = match args.get("text") {
+                None => return Err(("INVALID_ARGUMENTS", "text is required".into())),
+                Some(v) => v
+                    .as_str()
+                    .ok_or(("INVALID_ARGUMENTS", "text must be a string".into()))?,
+            };
             req.insert("cmd".into(), json!("rename_text"));
             req.insert("text".into(), json!(text));
             if let Some(c) = args.get("caret") {
@@ -288,6 +339,69 @@ fn build_arke_request(name: &str, args: &Value) -> Result<Value, (&'static str, 
         _ => return Err(("UNKNOWN_TOOL", format!("unknown tool: {name}"))),
     }
     Ok(Value::Object(req))
+}
+
+fn interpret_arke_output(
+    status: std::process::ExitStatus,
+    stdout: &str,
+    stderr: &str,
+) -> Result<Value, (&'static str, String)> {
+    let trimmed = stdout.trim();
+    if let Ok(parsed) = serde_json::from_str::<Value>(trimmed) {
+        if let Some(err_val) = parsed.get("error") {
+            let msg = if let Some(s) = err_val.as_str() {
+                s.to_string()
+            } else if err_val.is_object() {
+                let code = err_val["code"].as_str().unwrap_or("arke_error");
+                let message = err_val["message"].as_str().unwrap_or("arke returned an error");
+                format!("{code}: {message}")
+            } else {
+                err_val.to_string()
+            };
+            return Err(("ARKE_ERROR", msg));
+        }
+        if parsed.get("ok").and_then(Value::as_bool) == Some(false) {
+            return Err(("ARKE_ERROR", "arke returned an error".into()));
+        }
+        if status.success() {
+            return Ok(parsed);
+        }
+    }
+
+    if !status.success() {
+        let detail = stderr.trim();
+        let detail = if detail.is_empty() { trimmed } else { detail };
+        let msg = if detail.is_empty() {
+            format!("arke exited with status {status}")
+        } else {
+            format!(
+                "arke exited with status {status}: {}",
+                detail.chars().take(300).collect::<String>()
+            )
+        };
+        return Err(("UPSTREAM_ERROR", msg));
+    }
+
+    if trimmed.is_empty() {
+        let msg = stderr.trim();
+        return Err((
+            "UPSTREAM_ERROR",
+            if msg.is_empty() {
+                "empty response from arke".into()
+            } else {
+                msg.chars().take(300).collect()
+            },
+        ));
+    }
+
+    let e = serde_json::from_str::<Value>(trimmed).unwrap_err();
+    Err((
+        "UPSTREAM_ERROR",
+        format!(
+            "invalid JSON from arke: {e}; raw={}",
+            trimmed.chars().take(160).collect::<String>()
+        ),
+    ))
 }
 
 fn invoke_arke(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str, String)> {
@@ -320,15 +434,36 @@ fn invoke_arke(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str,
         .spawn()
         .map_err(|e| ("EXEC_ERROR", format!("failed to launch arke bridge: {e}")))?;
 
+    let (out_tx, out_rx) = std::sync::mpsc::channel();
+    let (err_tx, err_rx) = std::sync::mpsc::channel();
+    if let Some(mut out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut buf = String::new();
+            let _ = out.read_to_string(&mut buf);
+            let _ = out_tx.send(buf);
+        });
+    } else {
+        let _ = out_tx.send(String::new());
+    }
+    if let Some(mut err) = child.stderr.take() {
+        std::thread::spawn(move || {
+            let mut buf = String::new();
+            let _ = err.read_to_string(&mut buf);
+            let _ = err_tx.send(buf);
+        });
+    } else {
+        let _ = err_tx.send(String::new());
+    }
+
     if let Some(mut stdin) = child.stdin.take() {
         let line = format!("{payload}\n");
         let _ = stdin.write_all(line.as_bytes());
     }
 
     let deadline = Instant::now() + CALL_TIMEOUT;
-    loop {
+    let status = loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(s)) => break s,
             Ok(None) if Instant::now() >= deadline => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -337,54 +472,33 @@ fn invoke_arke(ssh_alias: &str, payload: &Value) -> Result<Value, (&'static str,
             Ok(None) => std::thread::sleep(Duration::from_millis(25)),
             Err(e) => return Err(("EXEC_ERROR", format!("wait failed: {e}"))),
         }
-    }
+    };
 
-    let mut stdout = String::new();
-    let mut stderr = String::new();
-    if let Some(mut out) = child.stdout.take() {
-        let _ = out.read_to_string(&mut stdout);
-    }
-    if let Some(mut err) = child.stderr.take() {
-        let _ = err.read_to_string(&mut stderr);
-    }
-    let trimmed = stdout.trim();
-    if trimmed.is_empty() {
-        let msg = stderr.trim();
-        return Err((
-            "UPSTREAM_ERROR",
-            if msg.is_empty() {
-                "empty response from arke".into()
-            } else {
-                msg.chars().take(300).collect()
-            },
-        ));
-    }
+    let wait_out = deadline
+        .saturating_duration_since(Instant::now())
+        .max(Duration::from_millis(250));
+    let stdout = out_rx
+        .recv_timeout(wait_out)
+        .map_err(|_| ("TIMEOUT", "arke command stdout did not close in time".into()))?;
+    let wait_err = deadline
+        .saturating_duration_since(Instant::now())
+        .max(Duration::from_millis(250));
+    let stderr = err_rx.recv_timeout(wait_err).unwrap_or_default();
 
-    let parsed: Value = serde_json::from_str(trimmed).map_err(|e| {
-        (
-            "UPSTREAM_ERROR",
-            format!("invalid JSON from arke: {e}; raw={}", trimmed.chars().take(160).collect::<String>()),
-        )
-    })?;
-
-    if let Some(err_obj) = parsed.get("error") {
-        let code = err_obj["code"].as_str().unwrap_or("arke_error");
-        let msg = err_obj["message"].as_str().unwrap_or("arke returned an error");
-        return Err(("ARKE_ERROR", format!("{code}: {msg}")));
-    }
-    Ok(parsed)
+    interpret_arke_output(status, &stdout, &stderr)
 }
 
 fn call_tool(params: &Value) -> Result<Value, (&'static str, String)> {
     let name = params["name"]
         .as_str()
         .ok_or(("INVALID_ARGUMENTS", "missing tool name".into()))?;
-    let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let empty = json!({});
+    let args = params.get("arguments").unwrap_or(&empty);
     if !args.is_object() {
         return Err(("INVALID_ARGUMENTS", "arguments must be an object".into()));
     }
-    let (pc_name, ssh_alias) = resolve_target(&args)?;
-    let req = build_arke_request(name, &args)?;
+    let (pc_name, ssh_alias) = resolve_target(args)?;
+    let req = build_arke_request(name, args)?;
     let reply = invoke_arke(ssh_alias, &req)?;
     Ok(json!({
         "target_pc": pc_name,
@@ -406,7 +520,8 @@ fn handle_line(tools: &Value, line: &str) -> Option<Value> {
         Some(m) => m,
         None => return Some(rpc_error(id, -32600, "Invalid Request")),
     };
-    let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
+    let empty = json!({});
+    let params = req.get("params").unwrap_or(&empty);
     let result = match method {
         "initialize" => {
             let version = params["protocolVersion"]
@@ -422,7 +537,7 @@ fn handle_line(tools: &Value, line: &str) -> Option<Value> {
         "ping" => json!({}),
         "tools/list" => json!({ "tools": tools }),
         "tools/call" => {
-            let body = match call_tool(&params) {
+            let body = match call_tool(params) {
                 Ok(data) => json!({ "ok": true, "data": data }),
                 Err((code, msg)) => json!({ "ok": false, "error_code": code, "message": msg }),
             };
@@ -563,9 +678,86 @@ mod tests {
             let req = build_arke_request("arke.open", &json!({"path": p})).unwrap();
             assert_eq!(req["path"].as_str(), Some(p));
         }
-        for p in [r"relative\path", "relative/path", r"C:relative", r"\root", "sftp://"] {
+        for p in [
+            r"relative\path",
+            "relative/path",
+            r"C:relative",
+            r"\root",
+            "sftp://",
+            "ftp:///",
+            "webdav://   /file",
+            "ftp://user@/file",
+        ] {
             let (code, _) = build_arke_request("arke.open", &json!({"path": p})).unwrap_err();
             assert_eq!(code, "INVALID_ARGUMENTS", "{p}");
+        }
+    }
+
+    #[test]
+    fn rejects_unknown_argument_keys() {
+        let (code, msg) = call_tool(&json!({
+            "name": "arke.open",
+            "arguments": {"path": r"C:\AI", "newTab": true}
+        }))
+        .unwrap_err();
+        assert_eq!(code, "INVALID_ARGUMENTS");
+        assert!(msg.contains("newTab"), "{msg}");
+
+        for (tool, args) in [
+            ("arke.state", json!({"extra": 1})),
+            ("arke.commands", json!({"selection": true})),
+            ("arke.search", json!({"query": "x", "unknown": true})),
+            ("arke.run", json!({"id": "cmd", "extra": 1})),
+            ("arke.rename_text", json!({"text": "a", "extra": 1})),
+        ] {
+            let (code, _) = build_arke_request(tool, &args).unwrap_err();
+            assert_eq!(code, "INVALID_ARGUMENTS", "{tool}: {args}");
+        }
+    }
+
+    #[test]
+    fn rejects_nonzero_exit_even_with_json_stdout() {
+        let status = if cfg!(windows) {
+            Command::new("cmd").args(["/C", "exit 1"]).status().unwrap()
+        } else {
+            Command::new("sh").args(["-c", "exit 1"]).status().unwrap()
+        };
+        let (code, msg) = interpret_arke_output(status, "{}", "").unwrap_err();
+        assert_eq!(code, "UPSTREAM_ERROR");
+        assert!(msg.contains("status"), "{msg}");
+
+        let (code, msg) =
+            interpret_arke_output(status, r#"{"ok":false,"error":"not running"}"#, "").unwrap_err();
+        assert_eq!(code, "ARKE_ERROR");
+        assert_eq!(msg, "not running");
+    }
+
+    #[test]
+    fn rejects_non_string_search_path_and_kind() {
+        for bad in [
+            json!({"query": "x", "path": 7}),
+            json!({"query": "x", "path": []}),
+            json!({"query": "x", "path": null}),
+            json!({"query": "x", "kind": false}),
+            json!({"query": "x", "kind": 7}),
+            json!({"query": "x", "kind": null}),
+        ] {
+            let (code, _) = build_arke_request("arke.search", &bad).unwrap_err();
+            assert_eq!(code, "INVALID_ARGUMENTS", "{bad}");
+        }
+        let req = build_arke_request("arke.search", &json!({"query": "x"})).unwrap();
+        assert_eq!(req, json!({"v": 1, "cmd": "search", "query": "x"}));
+    }
+
+    #[test]
+    fn rejects_non_object_tool_arguments() {
+        for bad in [
+            json!({"name": "arke.commands", "arguments": null}),
+            json!({"name": "arke.commands", "arguments": []}),
+            json!({"name": "arke.commands", "arguments": 7}),
+        ] {
+            let (code, _) = call_tool(&bad).unwrap_err();
+            assert_eq!(code, "INVALID_ARGUMENTS", "{bad}");
         }
     }
 }

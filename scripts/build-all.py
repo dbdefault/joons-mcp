@@ -41,11 +41,16 @@ def main() -> int:
     if args.offline:
         cmd.append("--offline")
 
+    import os
     failed = []
     for m in selected:
         mod_dir = root / m["path"]
+        mod_env = os.environ.copy()
+        tag = m.get("tag", "")
+        if "-" in tag:
+            mod_env["JOONS_BUILD_SHA"] = tag.split("-", 1)[1]
         print(f"=== {m['name']} ({' '.join(cmd)}) ===", flush=True)
-        res = subprocess.run(cmd, cwd=mod_dir)
+        res = subprocess.run(cmd, cwd=mod_dir, env=mod_env)
         if res.returncode != 0:
             failed.append(m["name"])
 

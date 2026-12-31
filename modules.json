@@ -1,9 +1,9 @@
 {
   "name": "joons-mcp",
-  "version": "3.0-261230",
+  "version": "3.0-261231-compact",
   "license": "MIT",
   "repository": "https://github.com/dbdefault/joons-mcp",
-  "module_count": 17,
+  "module_count": 18,
   "modules": [
     {
       "name": "joons-gateway",
@@ -214,15 +214,37 @@
     {
       "name": "joons-mail",
       "category": "mail",
-      "tag": "261230-2322ef3",
+      "tag": "261231-smtp",
       "platforms": [
         "linux",
         "windows"
       ],
-      "summary": "Hyperbox official stdio MCP relay adapter for unified email, drafts, send approval, trash/organize, calendar, and contacts",
+      "summary": "Hyperbox stdio MCP relay + approval-gated SMTP send/draft adapter with idempotency ledger",
       "repo": "https://github.com/dbdefault/joons-mail",
       "release_url": "https://github.com/dbdefault/joons-mail/releases/tag/261230-2322ef3",
       "path": "modules/joons-mail"
+    },
+    {
+      "name": "joons-mimageviewer",
+      "category": "desktop",
+      "tag": "261231-compact",
+      "platforms": [
+        "windows"
+      ],
+      "summary": "Thin Rust MCP adapter for mImageViewer CLI (image/RAW/video viewer) and native mimageviewer-mcp stdio relay",
+      "repo": "https://github.com/dbdefault/joons-mimageviewer",
+      "release_url": "https://github.com/dbdefault/joons-mimageviewer",
+      "path": "modules/joons-mimageviewer"
     }
-  ]
+  ],
+  "compact_menu": {
+    "entry": "compact/compact_menu.mjs",
+    "tests": "compact/compact_menu.test.mjs",
+    "modes": [
+      "/mcp/compact",
+      "/mcp?mode=compact",
+      "X-JOONS-Menu: compact"
+    ],
+    "summary": "Progressive-disclosure compact MCP menu (414 -> 18 category tools, ~98% payload reduction, zero omission)"
+  }
 }

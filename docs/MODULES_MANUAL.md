@@ -42,7 +42,7 @@ JOONS 3.0 MCP 생태계의 중앙 관문(Control Plane)입니다. 여러 하위 
 - `gateway.register` / `gateway.revoke` / `gateway.remove`: 클라이언트 등록, 토큰 폐기 및 삭제
 - `gateway.allow_callback` / `gateway.remove_callback`: OAuth/웹 콜백 허용 목록 관리
 - `gateway.audit`: 도구 호출 감사 로그 조회
-- `menu.list` / `menu.get` / `menu.call`: 도구 수가 많을 때 카테고리별 메뉴 탐색 및 지연 호출
+- `menu.list` / `menu.get` / `menu.call`: 기본은 비활성(`expose_menu_compat = false`)인 선택적 호환 도구로, 카테고리별 메뉴 탐색 및 지연 호출을 지원합니다. 기본 도구 탐색 경로는 표준 `tools/list`입니다.
 
 ### 설정 및 실행
 - `gateway.toml`에 하위 모듈 바이너리 경로, SSH 호스트 별칭, 허용 도구 정책을 선언합니다.
@@ -64,7 +64,6 @@ JOONS 3.0 MCP 생태계의 중앙 관문(Control Plane)입니다. 여러 하위 
   - `search.web`: 검색어 성격과 가용 엔진을 자동 판단해 최적 엔진으로 웹 검색 수행
   - `search.searxng_global` / `search.searxng_cn`: 글로벌 및 중국 권역 SearXNG 메타 검색
   - `search.openserp` / `search.one_search` / `search.perq`: 경량 오픈소스 검색 엔진 백엔드 호출
-  - `search.monid`: 무료 API 기반 23개 엔드포인트 통합 조회
   - `search.apify` / `search.apify_result` / `search.apify_credits`: Apify 액터 실행, 결과 조회, 잔여 크레딧 확인
   - `cn.wechat`: 중국 위챗 공개 기사 검색
   - `search.guide`: 상황별 검색 라우팅 가이드 조회
@@ -152,11 +151,11 @@ Obsidian 마크다운 볼트를 체계적으로 검색, 열람, 기록, 표준�
 - `notes.vaults`: 등록된 Obsidian 볼트 목록 조회
 - `notes.list`: 볼트 내 노트 목록 조회
 - `notes.read`: 특정 노트 본문 및 프론트매터 읽기
-- `notes.write`: 노트 생성, 덮어쓰기, 본문 추가
+- `notes.write`: 노트 생성(`create`) 및 기존 노트 본문 추가(`append`)만 지원(덮어쓰기 없음)
 - `notes.search_rg`: ripgrep 기반 볼트 전체 고속 검색
 - `notes.search_cli` / `notes.search_rest` / `notes.search_omnisearch`: Obsidian CLI, Local REST API, Omnisearch 플러그인 검색
 - `notes.links`: 문서 내 위키링크(`[[...]]`)와 백링크 구조 분석
-- `notes.standardize`: YAML 프론트매터, 제목 계층, 인라인 코드 등 JOONS 마크다운 표준 검사·정리
+- `notes.standardize`: 승인 후 원본은 변경하지 않고 표준화 검토용 사본(`<name>.standard.md`)을 생성
 - `notes.guide`: Obsidian 기록 표준 및 마크다운 작성 지침 조회
 - `notes.programs`: 보조 검색·CLI 도구 상태 확인
 - `wiki.sources` / `wiki.write`: 위키 출처 추적 및 위키 다이제스트 문서 작성
@@ -202,15 +201,15 @@ Notion 페이지, Google Keep 메모, Google Tasks 할 일을 하나의 경량 R
 소프트웨어 개발, 테스트, 보안 검사, 병합 충돌 해결, 코드 지능화(LSP/문서 조회)를 위해 검증된 개발자 CLI 도구들을 MCP로 래핑한 모듈입니다.
 
 ### 제공 도구 (14개)
-- `developer.info` / `developer.guide` / `developer.check`: 모듈 버전, 사용 가이드, 설치된 개발 도구 점검
+- `developer.info` / `developer.guide` / `developer.check`: 모듈 버전·사용 가이드 조회 및 동봉된 예제 MCP 계약 점검(외부 프로그램 설치 여부는 점검하지 않음)
 - `developer.nextest`: Rust 고속 테스트 러너(`cargo-nextest`) 실행
 - `developer.deny`: 의존성 라이선스·보안 취약점 검사(`cargo-deny`)
 - `developer.prek`: 커밋 전 린트·포맷 검사(`prek` / pre-commit)
 - `developer.just`: `justfile` 작업 명령 실행
 - `developer.generate`: 프로젝트 템플릿 스캐폴딩
-- `developer.forecall`: 변경 영향도 사전 점검
+- `developer.forecall`: 도구 설명·메뉴 품질 점검(`npx -y forecall`)
 - `developer.promptfoo`: LLM 프롬프트 회귀 평가(`promptfoo`) 실행
-- `developer.serena`: Serena 코드 심볼·리팩터링 브리지
+- `developer.serena`: 외부 Serena MCP 서버가 노출하는 도구 목록 조회(`tools/list`)
 - `developer.context7_resolve` / `developer.context7_docs`: Context7 라이브러리 최신 공식 문서 검색·조회
 - `developer.mergiraf_solve`: 구문 트리 기반 3-way 병합 충돌 자동 해결(`mergiraf`)
 
@@ -223,10 +222,10 @@ Notion 페이지, Google Keep 메모, Google Tasks 할 일을 하나의 경량 R
 - **지원 OS**: Linux, Windows
 
 ### 역할
-쉘 문자열 주입 위험을 줄이고 명확한 인자 배열로 외부 프로그램을 실행하거나 실행 파일 경로·환경변수를 점검하는 초경량 실행 모듈입니다.
+로컬 쉘에 명령 문자열을 전달해 실행하거나 실행 파일 경로·환경변수를 점검하는 초경량 실행 모듈입니다.
 
 ### 제공 도구 (3개)
-- `exec.run`: 프로그램 경로와 인자 배열, 작업 디렉터리, 시간 제한을 지정해 프로세스 실행 및 표준출력·표준오류·종료 코드 반환
+- `exec.run`: `command` 문자열(필수)과 선택적 `cwd`, `timeout_ms`, `shell`(`powershell`/`pwsh`/`cmd`/`bash`/`sh`) 인수로 로컬 쉘 명령 실행 및 표준출력·표준오류·종료 코드 반환(프로그램+인자 배열 방식 아님)
 - `exec.which`: `PATH`(Windows는 `PATHEXT` 포함)에서 실행 파일 위치 탐색
 - `exec.env`: 허용된 환경변수 및 실행 환경 정보 조회
 
@@ -299,7 +298,7 @@ Windows 데스크톱에서 동영상을 재생하는 **mpv**(Named Pipe JSON IPC
 Android 스마트폰을 USB 또는 무선 ADB로 연결해 화면 캡처, 터치·스와이프·입력, 앱 설치·실행, 파일 송수신 및 모바일 테스트 프레임워크를 실행하는 모듈입니다.
 
 ### 제공 도구 (15개)
-- `phone.list` / `phone.status`: 연결된 기기 목록, 배터리, 화면, 해상도 상태 조회
+- `phone.list` / `phone.status`: 연결된 기기 목록 및 배터리·기본 상태 조회(해상도는 미보고). ADB 서버를 자동 기동하지 않으며 미측정 상태(`adb_server_not_running`/`adb_server_unknown`)는 0대와 다릅니다.
 - `phone.screenshot`: 기기 화면 스크린샷 캡처
 - `phone.tap` / `phone.swipe` / `phone.type`: 좌표 터치, 스와이프 제스처, 텍스트 입력
 - `phone.app_install` / `phone.app_launch`: APK 설치 및 패키지 실행
@@ -337,8 +336,8 @@ ADB 없이도 일상적인 스마트폰 정보(알림, 문자, 통화 기록, �
 
 ### 제공 도구 (5개)
 - `check.list`: 점검 대상 호스트 목록 조회
-- `check.status`: 지정 호스트 또는 전체 플릿의 CPU, 메모리, 디스크, 서비스 상태 점검
-- `check.ip`: 호스트별 공인 IP, ASN, 출구 국가·권역 조회(검색 라우팅 전 출구 검증에 활용)
+- `check.status`: 지정 호스트 또는 전체 플릿의 CPU, 메모리, 디스크 카운터 점검(개별 서비스 상태 미포함)
+- `check.ip`: 호스트별 공인 IPv4, 출구 국가·도시·권역 조회(ASN 미포함, 검색 라우팅 전 출구 검증에 활용)
 - `check.argus` / `check.argus_query`: Argus 모니터링 상태 및 질의 실행
 
 ---
@@ -353,7 +352,7 @@ ADB 없이도 일상적인 스마트폰 정보(알림, 문자, 통화 기록, �
 여러 서버와 PC에 배포된 JOONS 모듈 바이너리의 빌드 커밋과 버전을 한눈에 비교하고, 안전한 단계별 배포 계획(dry-run)을 산출합니다.
 
 ### 제공 도구 (2개)
-- `deploy.versions`: 호스트·그룹별 설치된 모듈 버전과 빌드 커밋 SHA 비교 조회
+- `deploy.versions`: 로컬 호스트의 설치된 모듈 버전과 빌드 커밋 SHA를 조회하며, 원격 SSH 호스트는 직접 프로브하지 않고 `remote_unprobed`로 표시(실시간 원격 조회는 CLI `--probe-remote` 사용)
 - `deploy.plan`: 변경이 필요한 대상 호스트와 교체 계획을 사전 계산(실제 변경 전 검증용)
 
 ---
@@ -365,11 +364,11 @@ ADB 없이도 일상적인 스마트폰 정보(알림, 문자, 통화 기록, �
 - **지원 OS**: Linux, Windows
 
 ### 역할
-모듈 릴리스 아티팩트의 빌드 메타데이터와 해시·서명 무결성을 검증하는 릴리스 관리 모듈입니다.
+모듈 릴리스 아티팩트의 빌드 메타데이터와 해시·빌드 커밋 무결성을 검증하는 릴리스 관리 모듈입니다.
 
 ### 제공 도구 (2개)
 - `release.info`: 현재 활성 릴리스 버전, 커밋, 빌드 환경 정보 조회
-- `release.verify`: 아티팩트 체크섬과 서명, 배포 전제 조건 검증
+- `release.verify`: 로컬 바이너리·영수증(`receipt.json`) 해시와 내장 빌드 커밋 일치 여부 확인(암호학적 서명이나 배포 준비 상태는 검증하지 않음)
 
 ---
 
