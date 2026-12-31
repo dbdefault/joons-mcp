@@ -14,6 +14,16 @@
   ],
   "tools": [
     {
+      "category": "Files/Transfer",
+      "description": "Copy files and folders between registered PCs with resume and SHA-256 verification.",
+      "id": "files.transfer"
+    },
+    {
+      "category": "Files/Transfer",
+      "description": "Look up a transfer by ID or list recent transfers.",
+      "id": "files.transfer_status"
+    },
+    {
       "category": "Files/Diagnostics",
       "description": "Look up fixed helper names on this host without executing them.",
       "id": "files.programs"

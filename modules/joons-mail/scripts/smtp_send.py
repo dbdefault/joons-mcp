@@ -95,7 +95,7 @@ def main():
     fp_raw = json.dumps({
         "aid": aid, "to": sorted(to_list), "cc": sorted(cc_list), "bcc": sorted(bcc_list),
         "subject": subject, "body": body or "", "html": html or "",
-        "att": [a[0] for a in attach_items], "mode": mode,
+        "att": [[a[0], hashlib.sha256(a[3]).hexdigest()] for a in attach_items], "mode": mode,
     }, sort_keys=True)
     content_fp = hashlib.sha256(fp_raw.encode("utf-8")).hexdigest()
     now = time.time()

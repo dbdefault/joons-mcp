@@ -58,7 +58,8 @@
       "repo": "https://github.com/dbdefault/joons-arke",
       "release_url": "https://github.com/dbdefault/joons-arke/releases/tag/261230-d82e2c9",
       "path": "modules/joons-arke",
-      "source_rev": "67345f9d0b"
+      "source_rev": "67345f9d0b",
+      "source_url": "https://github.com/dbdefault/joons-arke/commit/67345f9d0b"
     },
     {
       "name": "joons-obsidian",
@@ -86,7 +87,8 @@
       "repo": "https://github.com/dbdefault/joons-pim",
       "release_url": "https://github.com/dbdefault/joons-pim/releases/tag/261230-2a4738c",
       "path": "modules/joons-pim",
-      "source_rev": "332015eeef"
+      "source_rev": "332015eeef",
+      "source_url": "https://github.com/dbdefault/joons-pim/commit/332015eeef"
     },
     {
       "name": "joons-developer",
@@ -141,7 +143,8 @@
       "repo": "https://github.com/dbdefault/joons-mpv",
       "release_url": "https://github.com/dbdefault/joons-mpv/releases/tag/261230-3f8ca69",
       "path": "modules/joons-mpv",
-      "source_rev": "0782695c67"
+      "source_rev": "0782695c67",
+      "source_url": "https://github.com/dbdefault/joons-mpv/commit/0782695c67"
     },
     {
       "name": "joons-phone",
@@ -230,7 +233,7 @@
     {
       "name": "joons-mail",
       "category": "mail",
-      "tag": "261231-smtp",
+      "tag": "261230-2322ef3",
       "platforms": [
         "linux",
         "windows"
@@ -239,12 +242,13 @@
       "repo": "https://github.com/dbdefault/joons-mail",
       "release_url": "https://github.com/dbdefault/joons-mail/releases/tag/261230-2322ef3",
       "path": "modules/joons-mail",
-      "source_rev": "ccd5b36469"
+      "source_rev": "ccd5b36469",
+      "source_url": "https://github.com/dbdefault/joons-mail/commit/ccd5b36469"
     },
     {
       "name": "joons-mimageviewer",
       "category": "desktop",
-      "tag": "261231-compact",
+      "tag": "source-only",
       "platforms": [
         "windows"
       ],
@@ -252,7 +256,8 @@
       "repo": "https://github.com/dbdefault/joons-mimageviewer",
       "release_url": "https://github.com/dbdefault/joons-mimageviewer",
       "path": "modules/joons-mimageviewer",
-      "source_rev": "5493929667"
+      "source_rev": "5493929667",
+      "source_url": "https://github.com/dbdefault/joons-mimageviewer/commit/5493929667"
     }
   ],
   "compact_menu": {
@@ -263,6 +268,6 @@
       "/mcp?mode=compact",
       "X-JOONS-Menu: compact"
     ],
-    "summary": "Progressive-disclosure compact MCP menu (414 -> 18 category tools, ~98% payload reduction, zero omission)"
+    "summary": "Progressive-disclosure compact MCP menu (18 category definitions + joons_other fallback, routing coverage with zero omission)"
   }
 }

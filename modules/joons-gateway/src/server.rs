@@ -184,7 +184,25 @@ impl Surface {
         }
     }
 
-    fn catalog(self, mut tools: Vec<Tool>) -> Vec<Tool> {
+    fn aliases<'a>(
+        self,
+        builtins: &'a [Tool],
+        routes: impl Iterator<Item = &'a String>,
+    ) -> HashMap<String, Option<String>> {
+        let mut aliases = HashMap::new();
+        if self == Self::WebGeneric {
+            let names = builtins.iter().map(|t| t.name.as_ref());
+            for name in names.chain(routes.map(String::as_str)) {
+                aliases
+                    .entry(name.replace('.', "_"))
+                    .and_modify(|entry| *entry = None)
+                    .or_insert_with(|| name.contains('.').then(|| name.to_owned()));
+            }
+        }
+        aliases
+    }
+
+    fn catalog(self, mut tools: Vec<Tool>, aliases: &HashMap<String, Option<String>>) -> Vec<Tool> {
         if self != Self::WebGeneric {
             return tools;
         }
@@ -198,7 +216,7 @@ impl Surface {
                 continue;
             }
             let name = tool.name.replace('.', "_");
-            if !seen.insert(name.clone()) {
+            if resolve_tool_alias(&name, aliases) != tool.name || !seen.insert(name.clone()) {
                 continue;
             }
             let mut alias = tool.clone();
@@ -219,12 +237,11 @@ impl Surface {
     }
 }
 
-fn resolve_tool_alias(name: &str) -> String {
-    if name.contains('.') {
-        name.to_owned()
-    } else {
-        name.replacen('_', ".", 1)
-    }
+fn resolve_tool_alias<'a>(name: &'a str, aliases: &'a HashMap<String, Option<String>>) -> &'a str {
+    aliases
+        .get(name)
+        .and_then(|entry| entry.as_deref())
+        .unwrap_or(name)
 }
 
 impl GatewayServer {
@@ -635,24 +652,22 @@ impl GatewayServer {
         mut args_map: Map<String, Value>,
         surface: Surface,
     ) -> Result<CallToolResult, ErrorData> {
-        let canonical;
+        let aliases;
         let tool_name = if surface == Surface::WebGeneric {
             let reg = self.runtime.registry.snapshot();
-            canonical = if reg.tool_routes.contains_key(tool_name) {
-                tool_name.to_string()
-            } else {
-                resolve_tool_alias(tool_name)
-            };
+            let builtins = self.builtin_tools(&self.runtime.config.snapshot());
+            aliases = surface.aliases(&builtins, reg.tool_routes.keys());
+            let canonical = resolve_tool_alias(tool_name, &aliases);
             if canonical == "gateway.audit"
                 && let Some(Value::String(filter)) = args_map.get_mut("tool_name")
                 && !filter.trim().is_empty()
             {
                 let trimmed = filter.trim();
-                if !reg.tool_routes.contains_key(trimmed) {
-                    *filter = resolve_tool_alias(trimmed);
+                if let Some(Some(name)) = aliases.get(trimmed) {
+                    filter.clone_from(name);
                 }
             }
-            &canonical
+            canonical
         } else {
             tool_name
         };
@@ -1268,7 +1283,11 @@ impl ServerHandler for GatewayServer {
 
         let mut allowed_tools = Vec::new();
         let cfg = self.runtime.config.snapshot();
-        for tool in self.builtin_tools(&cfg) {
+        let builtins = self.builtin_tools(&cfg);
+        let reg = self.runtime.registry.snapshot();
+        let surface = Surface::from_request(&context);
+        let aliases = surface.aliases(&builtins, reg.tool_routes.keys());
+        for tool in builtins {
             let (_, _, profile, _) = self.resolve_profile(tool.name.as_ref());
             if policy
                 .is_allowed(
@@ -1282,7 +1301,6 @@ impl ServerHandler for GatewayServer {
                 allowed_tools.push(tool);
             }
         }
-        let reg = self.runtime.registry.snapshot();
         for route in reg.tool_routes.values() {
             if policy
                 .is_allowed(
@@ -1297,7 +1315,7 @@ impl ServerHandler for GatewayServer {
             }
         }
         Ok(ListToolsResult::with_all_items(
-            Surface::from_request(&context).catalog(allowed_tools),
+            surface.catalog(allowed_tools, &aliases),
         ))
     }
 
@@ -1918,10 +1936,13 @@ mod annotate_tests {
             (Some("web-generic"), None),
             (Some("web-generic"), Some("0")),
         ] {
-            let listed = Surface::select(header, flag).catalog(tools.to_vec());
+            let surface = Surface::select(header, flag);
+            let listed = surface.catalog(tools.to_vec(), &HashMap::new());
             assert_eq!(listed, tools);
         }
-        let listed = Surface::select(Some("web-generic"), Some("1")).catalog(tools.to_vec());
+        let surface = Surface::select(Some("web-generic"), Some("1"));
+        let aliases = surface.aliases(&tools, std::iter::empty());
+        let listed = surface.catalog(tools.to_vec(), &aliases);
         assert_eq!(listed[..4], tools);
         assert_eq!(
             listed[4..].iter().map(|t| &*t.name).collect::<Vec<_>>(),
@@ -1931,6 +1952,14 @@ mod annotate_tests {
             listed[4].description.as_deref(),
             Some("한notes_read notes_read_file unknown.tool xnotes.read")
         );
+        assert_eq!(resolve_tool_alias(&listed[5].name, &aliases), "a.b.c");
+        assert_eq!(resolve_tool_alias("notes_read", &aliases), "notes_read");
+        let mut ambiguous = tools.to_vec();
+        ambiguous.push(make_tool("a.b_c", "", json!({}), true, false));
+        let aliases = surface.aliases(&tools, std::iter::once(&"a.b_c".to_owned()));
+        let listed = surface.catalog(ambiguous, &aliases);
+        assert!(!listed.iter().any(|tool| tool.name == "a_b_c"));
+        assert_eq!(resolve_tool_alias("a_b_c", &aliases), "a_b_c");
     }
 
     #[tokio::test]

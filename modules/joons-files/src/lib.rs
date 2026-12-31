@@ -11,6 +11,7 @@ pub mod mcp;
 pub mod programs;
 mod rename;
 pub mod tools;
+pub mod transfer;
 
 pub const PRODUCT: &str = "JOONS 3.0";
 pub const MODULE: &str = "JOONS Files 261230";

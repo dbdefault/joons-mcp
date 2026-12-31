@@ -6,7 +6,7 @@ JOONS 3.0 MCP는 여러 대의 PC와 서버에 흩어진 검색, 파일, 지식 
 
 ## JOONS 3.0 콤팩트 버전 (Compact Progressive-Disclosure Menu)
 
-- **약 98% 컨텍스트 절감**: 초기 `tools/list` 응답을 414개 도구(약 520 KB)에서 **18개 카테고리 도구(약 9.5 KB)**로 압축하면서, 모든 하위 도구를 누락 없이 100% 호출할 수 있습니다.
+- **초기 스키마 페이로드 절감**: 초기 `tools/list` 응답을 **18개 카테고리 정의**(빈 카테고리 생략, 미분류 도구 존재 시 `joons_other` 추가)로 압축하면서 등록된 모든 하위 도구로 누락 없이 라우팅할 수 있습니다(라우팅 도달 범위 기준이며, 개별 도구의 런타임 실행 가능 여부나 외부 서비스 준비 상태는 호스트·설정에 따라 별도 확인 필요).
 - **3단계 점진 공개**:
   1. `{}` 호출 → 해당 카테고리 내부 도구 목록과 한 줄 요약 반환
   2. `{ "tool": "...", "describe": true }` 호출 → 해당 도구 1개의 원본 전체 설명·`inputSchema` 반환
@@ -27,15 +27,15 @@ JOONS 3.0 MCP는 여러 대의 PC와 서버에 흩어진 검색, 파일, 지식 
 | 코어 게이트웨이 | `joons-gateway` | 중앙 MCP 제어 평면, HTTP/stdio 라우팅, `target_pc` 분배, 웹 브리지 | Linux, Windows | [joons-gateway](https://github.com/dbdefault/joons-gateway) · [`261230-ab8ff9a`](https://github.com/dbdefault/joons-gateway/releases/tag/261230-ab8ff9a) |
 | 검색·수집 | `joons-search` | 웹·학술·중국 검색, 본문 추출, RSS/브리핑, 아카이브, aria2·yt-dlp·BoltTorrent 다운로드 | Linux, Windows | [joons-search](https://github.com/dbdefault/joons-search) · [`261230-2b195cd`](https://github.com/dbdefault/joons-search/releases/tag/261230-2b195cd) |
 | 파일·탐색기 | `joons-files` | 파일 읽기·쓰기·치환·검색·비교·중복 탐색·압축·rclone 복사 | Linux, Windows | [joons-files](https://github.com/dbdefault/joons-files) · [`261230-80d4eba`](https://github.com/dbdefault/joons-files/releases/tag/261230-80d4eba) |
-| 파일·탐색기 | `joons-arke` | Arke 파일 탐색기 JSON API 연동(열린 탭·선택 파일 조회 및 제어) | Windows | [joons-arke](https://github.com/dbdefault/joons-arke) · [`261230-d82e2c9`](https://github.com/dbdefault/joons-arke/releases/tag/261230-d82e2c9) |
+| 파일·탐색기 | `joons-arke` | Arke 파일 탐색기 JSON API 연동(열린 탭·선택 파일 조회 및 제어) | Windows | [joons-arke](https://github.com/dbdefault/joons-arke) · 릴리스 [`261230-d82e2c9`](https://github.com/dbdefault/joons-arke/releases/tag/261230-d82e2c9) / 소스 [`67345f9d0b`](https://github.com/dbdefault/joons-arke/commit/67345f9d0b) |
 | 지식 관리 | `joons-obsidian` | Obsidian 볼트 조회, ripgrep/CLI/REST/Omnisearch 검색, 문서 표준화, 위키 쓰기 | Linux, Windows | [joons-obsidian](https://github.com/dbdefault/joons-obsidian) · [`261230-96ae81b`](https://github.com/dbdefault/joons-obsidian/releases/tag/261230-96ae81b) |
-| 개인 정보(PIM) | `joons-pim` | Notion, Google Keep, Google Tasks 통합 조회·생성·수정 | Linux, Windows | [joons-pim](https://github.com/dbdefault/joons-pim) · [`261230-2a4738c`](https://github.com/dbdefault/joons-pim/releases/tag/261230-2a4738c) |
-| 이메일(Mail) | `joons-mail` | Hyperbox 공식 stdio MCP 릴레이 연동(통합 메일·초안·발송·휴지통·캘린더·연락처) | Linux, Windows | [joons-mail](https://github.com/dbdefault/joons-mail) · [`261230-2322ef3`](https://github.com/dbdefault/joons-mail/releases/tag/261230-2322ef3) |
+| 개인 정보(PIM) | `joons-pim` | Notion, Google Keep, Google Tasks 통합 조회·생성·수정 | Linux, Windows | [joons-pim](https://github.com/dbdefault/joons-pim) · 릴리스 [`261230-2a4738c`](https://github.com/dbdefault/joons-pim/releases/tag/261230-2a4738c) / 소스 [`332015eeef`](https://github.com/dbdefault/joons-pim/commit/332015eeef) |
+| 이메일(Mail) | `joons-mail` | Hyperbox 공식 stdio MCP 릴레이 연동(통합 메일·초안·발송·휴지통·캘린더·연락처) | Linux, Windows | [joons-mail](https://github.com/dbdefault/joons-mail) · 릴리스 [`261230-2322ef3`](https://github.com/dbdefault/joons-mail/releases/tag/261230-2322ef3) / 소스 [`ccd5b36469`](https://github.com/dbdefault/joons-mail/commit/ccd5b36469) |
 | 개발·실행 | `joons-developer` | nextest, deny, prek, just, serena, context7, promptfoo, mergiraf 연동 | Linux, Windows | [joons-developer](https://github.com/dbdefault/joons-developer) · [`261230-c49f8fe`](https://github.com/dbdefault/joons-developer/releases/tag/261230-c49f8fe) |
 | 개발·실행 | `joons-exec` | 경량 명령 실행(`exec.run`), 실행 파일 경로 탐색(`exec.which`), 환경 조회 | Linux, Windows | [joons-exec](https://github.com/dbdefault/joons-exec) · [`261230-af15440`](https://github.com/dbdefault/joons-exec/releases/tag/261230-af15440) |
 | 데스크톱·미디어 | `joons-hands` | DeskDive(Rust Computer Use)·데스크톱 GUI 제어, 브라우저 자동화(Aside 유지), 화면 캡처 | Linux, Windows | [joons-hands](https://github.com/dbdefault/joons-hands) · [`261230-bde66c4`](https://github.com/dbdefault/joons-hands/releases/tag/261230-bde66c4) |
-| 데스크톱·미디어 | `joons-mpv` | mpv 파이프 IPC 재생 제어 + 데스크톱 미디어 제어 | Windows | [joons-mpv](https://github.com/dbdefault/joons-mpv) · [`261230-3f8ca69`](https://github.com/dbdefault/joons-mpv/releases/tag/261230-3f8ca69) |
-| 데스크톱·미디어 | `joons-mimageviewer` | mImageViewer CLI(이미지·RAW 37종·동영상 16종) 및 네이티브 `mimageviewer-mcp` 얇은 Rust 어댑터 | Windows | [joons-mimageviewer](https://github.com/dbdefault/joons-mimageviewer) |
+| 데스크톱·미디어 | `joons-mpv` | mpv 파이프 IPC 재생 제어 + 데스크톱 미디어 제어 | Windows | [joons-mpv](https://github.com/dbdefault/joons-mpv) · 릴리스 [`261230-3f8ca69`](https://github.com/dbdefault/joons-mpv/releases/tag/261230-3f8ca69) / 소스 [`0782695c67`](https://github.com/dbdefault/joons-mpv/commit/0782695c67) |
+| 데스크톱·미디어 | `joons-mimageviewer` | mImageViewer CLI(이미지·RAW 37종·동영상 16종) 및 네이티브 `mimageviewer-mcp` 얇은 Rust 어댑터 | Windows | [joons-mimageviewer](https://github.com/dbdefault/joons-mimageviewer) · 소스 [`5493929667`](https://github.com/dbdefault/joons-mimageviewer/commit/5493929667) |
 | 모바일 | `joons-phone` | Android ADB, scrcpy, Maestro, Appium, Mobile MCP 기반 기기 제어 | Linux, Windows | [joons-phone](https://github.com/dbdefault/joons-phone) · [`261230-8bd7f2a`](https://github.com/dbdefault/joons-phone/releases/tag/261230-8bd7f2a) |
 | 모바일 | `joons-link` | 스마트폰 알림, 문자, 통화, 연락처, 위치, 걸음 수, 파일 전송 브리지 | Linux, Windows | [joons-link](https://github.com/dbdefault/joons-link) · [`261230-acedf43`](https://github.com/dbdefault/joons-link/releases/tag/261230-acedf43) |
 | 운영·인프라 | `joons-check` | 전체 호스트 상태 점검, 공인 IP·출구 권역 확인, Argus 텔레메트리 조회 | Linux, Windows | [joons-check](https://github.com/dbdefault/joons-check) · [`261230-ab765b8`](https://github.com/dbdefault/joons-check/releases/tag/261230-ab765b8) |

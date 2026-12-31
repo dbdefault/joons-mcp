@@ -21,7 +21,13 @@ fn is_positive_integer_prop(tool: &str, name: &str) -> bool {
 fn schema(tool: &str, props: &[(&str, &str)], required: &[&str]) -> Arc<Map<String, Value>> {
     let mut properties = Map::new();
     for (name, desc) in props {
-        let property = if is_positive_integer_prop(tool, name) {
+        let property = if *name == "source_paths" {
+            json!({"type":"array","items":{"type":"string"},"description":desc})
+        } else if matches!(*name, "resume" | "verify" | "overwrite") {
+            json!({"type":"boolean","default":*name!="overwrite","description":desc})
+        } else if tool == "files.transfer_status" && *name == "limit" {
+            json!({"type":"integer","default":10,"minimum":1,"maximum":100,"description":desc})
+        } else if is_positive_integer_prop(tool, name) {
             json!({
                 "type": ["integer", "string"],
                 "minimum": 1,
@@ -66,6 +72,35 @@ struct ToolDef {
     required: &'static [&'static str],
     read_only: bool,
 }
+
+const TRANSFERS: &[ToolDef] = &[
+    ToolDef {
+        name: "files.transfer",
+        description: "Runs on the JOONS-SEATTLE gateway hub (omit target_pc or use target_pc=\"JOONS-SEATTLE\"). Copy files or folders between registered PCs. Provide source_path or source_paths. Get approval before overwriting. Returns a transfer_id and per-file verification results.",
+        props: &[
+            ("source_pc", "Registered source PC"),
+            ("source_path", "One file or folder"),
+            ("source_paths", "Files or folders"),
+            ("destination_pc", "Registered destination PC"),
+            ("destination_path", "Directory or single-file target"),
+            ("overwrite", "Replace existing files"),
+            ("verify", "Verify SHA-256 before publishing"),
+            ("resume", "Resume partial copies"),
+        ],
+        required: &["source_pc", "destination_pc", "destination_path"],
+        read_only: false,
+    },
+    ToolDef {
+        name: "files.transfer_status",
+        description: "Runs on the JOONS-SEATTLE gateway hub (omit target_pc or use target_pc=\"JOONS-SEATTLE\"). Look up a transfer by ID or return recent transfers, newest first.",
+        props: &[
+            ("transfer_id", "Transfer ID"),
+            ("limit", "Recent transfer count"),
+        ],
+        required: &[],
+        read_only: true,
+    },
+];
 
 const TOOLS: &[ToolDef] = &[
     ToolDef {
@@ -230,6 +265,34 @@ const TOOLS: &[ToolDef] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transfer_tools_have_closed_typed_schemas() {
+        let tools = FilesServer.tools();
+        for name in ["files.transfer", "files.transfer_status"] {
+            let t = tools
+                .iter()
+                .find(|t| t.name == name)
+                .expect("missing transfer tool");
+            let description = t.description.as_deref().unwrap();
+            assert!(description.contains("JOONS-SEATTLE gateway hub"));
+            assert!(description.contains("target_pc=\"JOONS-SEATTLE\""));
+            assert_eq!(t.input_schema["additionalProperties"], false);
+            let a = t.annotations.as_ref().unwrap();
+            assert_eq!(a.destructive_hint, Some(false));
+            assert_eq!(a.read_only_hint, Some(name == "files.transfer_status"));
+            if name == "files.transfer" {
+                assert_eq!(
+                    t.input_schema["properties"]["source_paths"]["items"]["type"],
+                    "string"
+                );
+                assert_eq!(t.input_schema["properties"]["verify"]["default"], true);
+            } else {
+                assert_eq!(t.input_schema["properties"]["limit"]["type"], "integer");
+                assert_eq!(t.input_schema["properties"]["limit"]["maximum"], 100);
+            }
+        }
+    }
 
     #[test]
     fn rename_is_a_non_idempotent_write_with_no_overwrite_option() {
@@ -467,13 +530,17 @@ impl FilesServer {
     fn tools(&self) -> Vec<Tool> {
         TOOLS
             .iter()
+            .chain(TRANSFERS)
             .map(|def| {
                 let mut tool = Tool::new(
                     def.name,
                     def.description,
                     schema(def.name, def.props, def.required),
                 );
-                tool.annotations = Some(annotations(def.read_only));
+                tool.annotations = Some(
+                    annotations(def.read_only)
+                        .destructive(!def.read_only && def.name != "files.transfer"),
+                );
                 tool
             })
             .collect()
@@ -487,6 +554,7 @@ fn validate_arguments(
 ) -> Result<&'static ToolDef, ErrorData> {
     let def = TOOLS
         .iter()
+        .chain(TRANSFERS)
         .find(|t| t.name == name)
         .ok_or_else(|| ErrorData::invalid_params(format!("unknown tool '{name}'"), None))?;
     for (key, value) in args {
@@ -500,9 +568,17 @@ fn validate_arguments(
             limit_arg(args, key)?;
             continue;
         }
-        if !value.is_string() {
+        let valid = match key.as_str() {
+            "source_paths" => value
+                .as_array()
+                .is_some_and(|a| a.iter().all(Value::is_string)),
+            "resume" | "verify" | "overwrite" => value.is_boolean(),
+            "limit" if name == "files.transfer_status" => continue,
+            _ => value.is_string(),
+        };
+        if !valid {
             return Err(ErrorData::invalid_params(
-                format!("expected a string for '{key}'"),
+                format!("invalid type or value for '{key}'"),
                 None,
             ));
         }
@@ -655,12 +731,20 @@ impl ServerHandler for FilesServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let args = request.arguments.unwrap_or_default();
         let def = validate_arguments(request.name.as_ref(), &args)?;
-        if def.read_only
+        if (def.read_only || def.name == "files.transfer")
             && let Some(probe) = probe_response(request.name.as_ref())
         {
             return Ok(CallToolResult::structured(probe).into());
         }
         let value = match request.name.as_ref() {
+            "files.transfer" | "files.transfer_status" => {
+                let value = tokio::task::spawn_blocking(move || {
+                    crate::transfer::call(Value::Object(args), def.read_only)
+                })
+                .await
+                .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+                Ok(value)
+            }
             "files.programs" => Ok(crate::programs::report()),
             "files.list" => match args.get("mode") {
                 Some(_) => tools::list_with_mode(arg(&args, "path")?, arg(&args, "mode")?).await,
@@ -727,6 +811,9 @@ impl ServerHandler for FilesServer {
 
 fn tool_result(name: &str, value: Value) -> CallToolResult {
     let failed = match name {
+        "files.transfer" | "files.transfer_status" => {
+            value["ok"] == false && value["status"] != "running"
+        }
         "files.search" => !matches!(value["exit_code"].as_i64(), Some(0 | 1)),
         "files.archive" if value["program"] == "7z" => {
             !matches!(value["exit_code"].as_i64(), Some(0 | 1))

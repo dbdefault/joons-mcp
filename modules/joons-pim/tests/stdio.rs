@@ -296,7 +296,7 @@ fn cli_commands_and_auth_errors() {
         &[
             call(
                 "tasks.update",
-                json!({"tasklist_id":"l","task_id":"t","notes":"","due":"tomorrow","status":"needsAction","title":"new"}),
+                json!({"tasklist_id":"l","task_id":"t","notes":"","due":"2026-12-02T00:00:00Z","status":"needsAction","title":"new"}),
             ),
             call("tasks.delete", json!({"task_id":"t"})),
             call("keep.create", note.clone()),
@@ -307,7 +307,7 @@ fn cli_commands_and_auth_errors() {
     assert_eq!(r[0]["params"], json!({"tasklist":"l","task":"t"}));
     assert_eq!(
         r[0]["body"],
-        json!({"notes":"","due":"tomorrow","status":"needsAction","title":"new"})
+        json!({"notes":"","due":"2026-12-02T00:00:00Z","status":"needsAction","title":"new"})
     );
     assert_eq!(
         r[1],

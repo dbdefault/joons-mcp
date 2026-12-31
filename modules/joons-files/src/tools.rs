@@ -757,6 +757,7 @@ pub async fn search(pattern: &str, path: &str) -> Result<Value> {
         out.stdout = out.stdout.replace('\0', ":");
     }
     let complete_ok = !out.truncated
+        && !out.encoding_lossy.unwrap_or(false)
         && matches!(out.exit_code, Some(0) | Some(1))
         && out.stderr.trim().is_empty();
     let match_count = matches.len();

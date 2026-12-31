@@ -5,6 +5,24 @@
   ],
   "contracts": [
     {
+      "tool": "files.transfer",
+      "arguments": {"source_pc":"a","source_path":"sample","destination_pc":"b","destination_path":"copy"},
+      "output_schema": {
+        "type": "object",
+        "required": ["ok","probe","tool"],
+        "properties": {"ok":{"const":true},"probe":{"const":true},"tool":{"const":"files.transfer"}}
+      }
+    },
+    {
+      "tool": "files.transfer_status",
+      "arguments": {},
+      "output_schema": {
+        "type": "object",
+        "required": ["ok","probe","tool"],
+        "properties": {"ok":{"const":true},"probe":{"const":true},"tool":{"const":"files.transfer_status"}}
+      }
+    },
+    {
       "tool": "files.programs",
       "arguments": {},
       "output_schema": {

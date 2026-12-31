@@ -1259,7 +1259,11 @@ fn dispatch_tool(name: &str, args: &Json) -> Result<Json, String> {
                 }
             };
             let deadline = (mode == "dump_json").then_some(timeout);
-            cli_result("gallery-dl", &bin, &cmd_args, deadline)
+            let mut out = cli_result("gallery-dl", &bin, &cmd_args, deadline)?;
+            if mode == "dump_json" {
+                check_gallery_dl_dump(&mut out);
+            }
+            Ok(out)
         }
         "download.bolttorrent" => bolttorrent_call(args, timeout),
         other => Err(format!("unknown tool: {other}")),
@@ -3851,6 +3855,32 @@ fn cli_result(
                 ),
                 ("error", Json::String(err.to_string())),
             ]))
+        }
+    }
+}
+
+fn check_gallery_dl_dump(out: &mut Json) {
+    if out["ok"] != true {
+        return;
+    }
+    let raw = out["raw_body"].as_str().unwrap_or_default();
+    let Ok(Json::Array(rows)) = json::parse(raw) else {
+        return;
+    };
+    for row in &rows {
+        if let Some(arr) = row.as_array()
+            && arr.first().and_then(Json::as_i64) == Some(-1)
+        {
+            out["ok"] = json!(false);
+            out["error_code"] = json!("UPSTREAM_EXTRACTOR_ERROR");
+            if let Some(msg) = arr
+                .get(1)
+                .and_then(|v| v.get("message"))
+                .and_then(Json::as_str)
+            {
+                out["message"] = json!(msg);
+            }
+            return;
         }
     }
 }
@@ -7239,4 +7269,26 @@ fn local_browser_boundary() {
         browser_search(&json!({}), "test", 1)["error_code"],
         "LOCAL_BROWSER_CONFIG"
     );
+}
+
+#[test]
+fn gallery_dl_dump_json_detects_extractor_error_row() {
+    let mut ok_row = json!({"ok": true, "raw_body": "[[2, {\"title\": \"sample\"}]]"});
+    check_gallery_dl_dump(&mut ok_row);
+    assert_eq!(ok_row["ok"], true);
+    assert!(ok_row.get("error_code").is_none());
+
+    let mut empty = json!({"ok": true, "raw_body": "[]"});
+    check_gallery_dl_dump(&mut empty);
+    assert_eq!(empty["ok"], true);
+
+    let mut err_row = json!({
+        "ok": true,
+        "raw_body": "[[-1, {\"error\": \"HttpError\", \"message\": \"404 Not Found\"}]]"
+    });
+    check_gallery_dl_dump(&mut err_row);
+    assert_eq!(err_row["ok"], false);
+    assert_eq!(err_row["error_code"], "UPSTREAM_EXTRACTOR_ERROR");
+    assert_eq!(err_row["message"], "404 Not Found");
+    assert!(err_row["raw_body"].as_str().unwrap().contains("HttpError"));
 }

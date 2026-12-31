@@ -1,7 +1,11 @@
 use super::{
     Cow, MISSING, Result, UPSTREAM, V, command, detailed, env, error_text, json, next_cursor,
 };
-use std::process::{Command, Output};
+use std::io::{self, Read};
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const GWS_AUTH: super::Error = (
     "GWS_AUTH_REQUIRED",
@@ -28,13 +32,64 @@ fn cli_failure(out: &Output, data: Option<&V>) -> super::Error {
 }
 
 fn execute(c: &mut Command) -> Result<Output> {
-    c.output().map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            MISSING
-        } else {
-            UPSTREAM
+    execute_with_timeout(c, Duration::from_secs(30))
+}
+
+fn drain(mut pipe: impl Read + Send + 'static) -> Result<mpsc::Receiver<io::Result<Vec<u8>>>> {
+    let (tx, rx) = mpsc::channel();
+    thread::Builder::new()
+        .spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = tx.send(pipe.read_to_end(&mut bytes).map(|_| bytes));
+        })
+        .map_err(|_| UPSTREAM)?;
+    Ok(rx)
+}
+
+fn execute_with_timeout(c: &mut Command, timeout: Duration) -> Result<Output> {
+    const TIMEOUT: super::Error = (
+        "UPSTREAM_TIMEOUT",
+        Cow::Borrowed("Google command timed out; write outcome may be unknown."),
+    );
+    let deadline = Instant::now() + timeout;
+    let mut child = c
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| match e.kind() {
+            io::ErrorKind::NotFound => MISSING,
+            _ => UPSTREAM,
+        })?;
+    let result = (|| {
+        let stdout = drain(child.stdout.take().ok_or(UPSTREAM)?)?;
+        let stderr = drain(child.stderr.take().ok_or(UPSTREAM)?)?;
+        let collect = |rx: mpsc::Receiver<io::Result<Vec<u8>>>| {
+            rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .map_err(|e| match e {
+                    mpsc::RecvTimeoutError::Timeout => TIMEOUT,
+                    mpsc::RecvTimeoutError::Disconnected => UPSTREAM,
+                })?
+                .map_err(|_| UPSTREAM)
+        };
+        let stdout = collect(stdout)?;
+        let stderr = collect(stderr)?;
+        loop {
+            if let Some(status) = child.try_wait().map_err(|_| UPSTREAM)? {
+                return Ok(Output { status, stdout, stderr });
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(TIMEOUT);
+            }
+            thread::sleep(remaining.min(Duration::from_millis(10)));
         }
-    })
+    })();
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result
 }
 
 fn gws_command() -> Command {
@@ -423,6 +478,20 @@ pub fn run(name: &str, a: &V, limit: usize) -> Result<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sleeping_cli_times_out() {
+        if env::var_os("JOONS_PIM_SLEEP_FIXTURE").is_some() {
+            std::thread::sleep(Duration::from_secs(2));
+            return;
+        }
+        let mut child = command(env::current_exe().unwrap().to_str().unwrap());
+        child
+            .arg("sleeping_cli_times_out")
+            .env("JOONS_PIM_SLEEP_FIXTURE", "1");
+        let err = execute_with_timeout(&mut child, Duration::from_millis(100)).unwrap_err();
+        assert_eq!(err.0, "UPSTREAM_TIMEOUT");
+    }
 
     #[test]
     fn keep_scripts_share_card_selector_and_drop_prequery() {

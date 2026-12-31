@@ -45,7 +45,11 @@ def verify(directory):
                     assert tool["annotations"]["destructiveHint"] is True
                     assert tool["inputSchema"] == case["schema"], name
                     continue
-                assert tool["annotations"]["readOnlyHint"] is True
+                if name == "files.transfer":
+                    assert tool["annotations"]["readOnlyHint"] is False
+                    assert tool["annotations"]["destructiveHint"] is False
+                else:
+                    assert tool["annotations"]["readOnlyHint"] is True
                 result = request(index, "tools/call", name=name, arguments=case["arguments"])
                 assert not result.get("isError"), name
                 for key, rule in case["output_schema"]["properties"].items():

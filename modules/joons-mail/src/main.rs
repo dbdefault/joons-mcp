@@ -134,13 +134,14 @@ fn catalog() -> Value {
         },
         {
             "name": "mail.read",
-            "description": "Read a specific email thread body and attachment metadata via Hyperbox read_thread.",
+            "description": "Read a specific email thread body and attachment metadata via Hyperbox read_thread. By default Hyperbox returns a compact ~4000-char body with quoted replies collapsed; pass full=true for the complete text.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "required": ["thread_id"],
                 "properties": {
-                    "thread_id": { "type": "string", "minLength": 1 }
+                    "thread_id": { "type": "string", "minLength": 1 },
+                    "full": { "type": "boolean", "description": "Optional: true returns the full untruncated thread body; default false uses Hyperbox's ~4000-char compact excerpt" }
                 },
                 "additionalProperties": false
             }
@@ -844,7 +845,7 @@ fn allowed_args(name: &str) -> Option<&'static [&'static str]> {
     match name {
         "mail.status" => Some(&[]),
         "mail.search" => Some(&["query", "account", "limit", "cursor"]),
-        "mail.read" => Some(&["thread_id"]),
+        "mail.read" => Some(&["thread_id", "full"]),
         "mail.folders" => Some(&["account"]),
         "mail.attachment" => Some(&["action", "message", "part", "folder"]),
         "mail.draft" => Some(&[
@@ -987,7 +988,15 @@ fn dispatch(name: &str, args: &Value) -> Value {
             let Some(tid) = args.get("thread_id").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) else {
                 return wrap_err("INVALID_ARGUMENTS", "thread_id must be a non-empty string".into());
             };
-            match call_hyperbox_mcp("read_thread", json!({"thread": tid})) {
+            let mut forward = serde_json::Map::new();
+            forward.insert("thread".into(), json!(tid));
+            if let Some(full_val) = args.get("full") {
+                let Some(full_bool) = full_val.as_bool() else {
+                    return wrap_err("INVALID_ARGUMENTS", "full must be a boolean".into());
+                };
+                forward.insert("full".into(), json!(full_bool));
+            }
+            match call_hyperbox_mcp("read_thread", Value::Object(forward)) {
                 Ok(res) => json!({"ok": true, "executed_on": host, "upstream": res}),
                 Err((c, m)) => wrap_err(c, m),
             }

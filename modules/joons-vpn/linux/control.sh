@@ -14,13 +14,18 @@ if [ "$ACTION" = "exit" ]; then ACTION="status"; fi
 RUNTIME="/opt/joons-vpn-3/runtime"
 SERVICE="joons3-vpn-engine.service"
 LOCK="/run/joons3-vpn.lock"
-EXPECTED="$(tr -d ' \r\n' < "$RUNTIME/expected.txt")"
 
 emit() {
   local ok="$1" conn="$2" mode="$3" ip="$4" msg="$5"
   jq -cn --argjson ok "$ok" --argjson connected "$conn" --arg mode "$mode" --arg ip "$ip" --arg message "$msg" \
     '{ok:$ok,connected:$connected,mode:$mode,ip:$ip,message:$message}'
 }
+
+if [ ! -r "$RUNTIME/expected.txt" ]; then
+  emit false false unknown "" "NOT_CONFIGURED: expected.txt missing or unreadable"
+  exit 1
+fi
+EXPECTED="$(tr -d ' \r\n' < "$RUNTIME/expected.txt")"
 
 check_integrity() {
   for f in mihomo geoip.dat geosite.dat config.yaml; do

@@ -54,7 +54,7 @@ export const COMPACT_CATEGORIES = [
   { name: "joons_link", title: "Link", prefixes: ["link"],
     about: "휴대폰 알림·문자·통화·연락처·위치" },
   { name: "joons_vpn", title: "VPN", prefixes: ["vpn"],
-    about: "VPN 상태·연결·출구 확인" },
+    about: "VPN 상태·연결·출구 확인 (허용 host: JOONS-BRAIN·JOONS-DSKT·JOONS-SOUL, 시애틀 제외)" },
   { name: "joons_developer", title: "Developer", prefixes: ["developer"],
     about: "개발 가이드·계약 검사·코드 도구" },
   { name: "joons_deploy", title: "Deploy", prefixes: ["deploy"],
@@ -216,7 +216,7 @@ export function resolveCompactCall(categoryName, args = {}, result, availability
   let inner = cat
     ? tools.filter(t => compactCategoryOf(t.name) === cat)
     : tools.filter(t => !compactCategoryOf(t.name));
-  if (!cat && categoryName === "joons_other") {
+  if (!cat && categoryName === "joons_other" && inner.length === 0) {
     const legacy = tools.filter(t => {
       const c = compactCategoryOf(t.name);
       return c && LEGACY_OTHER_CATS.has(c.name);

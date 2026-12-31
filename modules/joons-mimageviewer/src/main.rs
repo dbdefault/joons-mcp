@@ -360,6 +360,38 @@ fn open_path(paths: &ViewerPaths, raw_path: &str) -> Result<Value, (&'static str
     }))
 }
 
+fn spawn_io(work: impl FnOnce() + Send + 'static) -> Result<(), (&'static str, String)> {
+    thread::Builder::new()
+        .spawn(work)
+        .map(|_| ())
+        .map_err(|e| ("SPAWN_FAILED", format!("failed to start upstream I/O thread: {e}")))
+}
+
+fn send_request<W: Write + Send + 'static>(
+    mut stdin: W,
+    message: String,
+    deadline: Instant,
+) -> Result<W, (&'static str, String)> {
+    let timeout = ("UPSTREAM_TIMEOUT", "timed out writing to mimageviewer-mcp".into());
+    let (tx, rx) = mpsc::channel();
+    spawn_io(move || {
+        if Instant::now() < deadline {
+            let result = writeln!(stdin, "{message}")
+                .and_then(|_| stdin.flush())
+                .map(|_| stdin)
+                .map_err(|e| ("UPSTREAM_IO_ERROR", format!("failed sending request: {e}")));
+            let _ = tx.send(result);
+        }
+    })?;
+    match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(result) => result,
+        Err(mpsc::RecvTimeoutError::Disconnected) if Instant::now() < deadline => {
+            Err(("UPSTREAM_IO_ERROR", "upstream writer stopped".into()))
+        }
+        Err(_) => Err(timeout),
+    }
+}
+
 fn wait_for_id(
     rx: &mpsc::Receiver<io::Result<String>>,
     expected_id: u64,
@@ -368,11 +400,12 @@ fn wait_for_id(
 ) -> Result<Value, (&'static str, String)> {
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
+        let timeout = (
+            "UPSTREAM_TIMEOUT",
+            "timed out waiting for response from mimageviewer-mcp".into(),
+        );
         if remaining.is_zero() {
-            return Err((
-                "UPSTREAM_TIMEOUT",
-                "timed out waiting for response from mimageviewer-mcp".into(),
-            ));
+            return Err(timeout);
         }
         match rx.recv_timeout(remaining) {
             Ok(Ok(line)) => {
@@ -392,7 +425,8 @@ fn wait_for_id(
                     format!("failed reading mimageviewer-mcp stdout: {e}"),
                 ));
             }
-            Err(_) => {
+            Err(mpsc::RecvTimeoutError::Timeout) => return Err(timeout),
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
                 let stderr = stderr_rx.try_recv().unwrap_or_default();
                 let detail = stderr.trim();
                 let msg = if detail.is_empty() {
@@ -437,7 +471,32 @@ fn call_upstream_mcp(
         .spawn()
         .map_err(|e| ("SPAWN_FAILED", format!("failed to launch mimageviewer-mcp: {e}")))?;
 
-    let mut stdin = child
+    let deadline = Instant::now() + CALL_TIMEOUT;
+    let result = exchange(&mut child, method, params, deadline);
+    let reap_deadline = (Instant::now() + Duration::from_secs(1)).min(deadline);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if Instant::now() < reap_deadline => {
+                thread::sleep(Duration::from_millis(20));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
+            }
+        }
+    }
+    result
+}
+
+fn exchange(
+    child: &mut std::process::Child,
+    method: &str,
+    params: Value,
+    deadline: Instant,
+) -> Result<Value, (&'static str, String)> {
+    let stdin = child
         .stdin
         .take()
         .ok_or_else(|| ("IO_ERROR", "failed to open mimageviewer-mcp stdin".into()))?;
@@ -448,24 +507,23 @@ fn call_upstream_mcp(
     let stderr = child.stderr.take();
 
     let (line_tx, line_rx) = mpsc::channel();
-    thread::spawn(move || {
+    spawn_io(move || {
         for line in BufReader::new(stdout).lines() {
             if line_tx.send(line).is_err() {
                 break;
             }
         }
-    });
+    })?;
 
     let (stderr_tx, stderr_rx) = mpsc::channel();
     if let Some(err_stream) = stderr {
-        thread::spawn(move || {
+        spawn_io(move || {
             let mut buf = String::new();
             let _ = io::Read::read_to_string(&mut BufReader::new(err_stream), &mut buf);
             let _ = stderr_tx.send(buf);
-        });
+        })?;
     }
 
-    let deadline = Instant::now() + CALL_TIMEOUT;
     let init_req = json!({
         "jsonrpc": "2.0",
         "id": 1,
@@ -480,49 +538,21 @@ fn call_upstream_mcp(
         }
     });
 
-    let result = (|| {
-        writeln!(stdin, "{init_req}")
-            .and_then(|_| stdin.flush())
-            .map_err(|e| ("UPSTREAM_IO_ERROR", format!("failed sending initialize: {e}")))?;
+    let stdin = send_request(stdin, init_req.to_string(), deadline)?;
+    wait_for_id(&line_rx, 1, deadline, &stderr_rx)?;
 
-        let _ = wait_for_id(&line_rx, 1, deadline, &stderr_rx)?;
-
-        let initialized = json!({
-            "jsonrpc": "2.0",
-            "method": "notifications/initialized"
-        });
-        let req = json!({
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": method,
-            "params": params
-        });
-        writeln!(stdin, "{initialized}")
-            .and_then(|_| writeln!(stdin, "{req}"))
-            .and_then(|_| stdin.flush())
-            .map_err(|e| ("UPSTREAM_IO_ERROR", format!("failed sending {method}: {e}")))?;
-
-        wait_for_id(&line_rx, 2, deadline, &stderr_rx)
-    })();
-
-    // Drop stdin first so mimageviewer-mcp exits cleanly on EOF.
-    drop(stdin);
-    let reap_deadline = Instant::now() + Duration::from_secs(1);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if Instant::now() < reap_deadline => {
-                thread::sleep(Duration::from_millis(20));
-            }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break;
-            }
-        }
-    }
-
-    result
+    let initialized = json!({
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+    });
+    let req = json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": method,
+        "params": params
+    });
+    let _stdin = send_request(stdin, format!("{initialized}\n{req}"), deadline)?;
+    wait_for_id(&line_rx, 2, deadline, &stderr_rx)
 }
 
 fn dispatch(name: &str, args: &Value) -> Value {
@@ -684,6 +714,24 @@ mod tests {
     use super::*;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn blocked_flush_times_out() {
+        struct Blocked(mpsc::Receiver<()>);
+        impl Write for Blocked {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                let _ = self.0.recv_timeout(Duration::from_secs(2));
+                Ok(())
+            }
+        }
+        let (_release, rx) = mpsc::channel();
+        let deadline = Instant::now() + Duration::from_millis(100);
+        let result = send_request(Blocked(rx), "{}".into(), deadline);
+        assert!(matches!(result, Err(("UPSTREAM_TIMEOUT", _))));
+    }
 
     fn schema_has_combinator(value: &Value) -> bool {
         match value {
