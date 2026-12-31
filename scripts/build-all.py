@@ -47,8 +47,13 @@ def main() -> int:
         mod_dir = root / m["path"]
         mod_env = os.environ.copy()
         tag = m.get("tag", "")
-        if "-" in tag:
-            mod_env["JOONS_BUILD_SHA"] = tag.split("-", 1)[1]
+        source_rev = m.get("source_rev", "")
+        if not source_rev and "-" in tag:
+            cand = tag.split("-", 1)[1]
+            if len(cand) >= 7 and all(c in "0123456789abcdefABCDEF" for c in cand):
+                source_rev = cand
+        if source_rev:
+            mod_env["JOONS_BUILD_SHA"] = source_rev
         print(f"=== {m['name']} ({' '.join(cmd)}) ===", flush=True)
         res = subprocess.run(cmd, cwd=mod_dir, env=mod_env)
         if res.returncode != 0:

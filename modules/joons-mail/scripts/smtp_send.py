@@ -153,21 +153,46 @@ def main():
         try:
             with smtplib.SMTP_SSL(acc["host"], int(acc["port"]), timeout=20, context=ctx) as server:
                 server.login(acc["email"], acc["pw"])
-                server.send_message(msg, from_addr=acc["email"], to_addrs=all_rcpts)
+                refused = server.send_message(msg, from_addr=acc["email"], to_addrs=all_rcpts) or {}
         except Exception as e:
             err_s = str(e).replace(acc["pw"], "<REDACTED>")
             fail("SMTP_SEND_ERROR", f"SMTP send failed (not retried): {type(e).__name__}: {err_s[:240]}")
 
+        refused_map = {
+            addr: {"code": int(info[0]), "message": info[1].decode("utf-8", errors="replace") if isinstance(info[1], bytes) else str(info[1])}
+            for addr, info in refused.items()
+        }
+        accepted_count = max(0, len(all_rcpts) - len(refused_map))
         sent_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
-        rec = {"message_id": msg_id, "sent_at": sent_at, "ts": now, "account": aid}
-        if idem_key:
-            ledger.setdefault("by_key", {})[idem_key] = rec
-        ledger.setdefault("by_fp", {})[content_fp] = rec
-        ledger["by_fp"] = {k: v for k, v in ledger["by_fp"].items() if (now - v.get("ts", 0)) < 86400}
-        lf.seek(0)
-        lf.truncate()
-        lf.write(json.dumps(ledger, indent=2) + "\n")
-        lf.flush()
+
+        # Record in ledger whenever at least one recipient accepted the message so accepted recipients are never re-sent.
+        if accepted_count > 0:
+            rec = {"message_id": msg_id, "sent_at": sent_at, "ts": now, "account": aid}
+            if idem_key:
+                ledger.setdefault("by_key", {})[idem_key] = rec
+            ledger.setdefault("by_fp", {})[content_fp] = rec
+            ledger["by_fp"] = {k: v for k, v in ledger["by_fp"].items() if (now - v.get("ts", 0)) < 86400}
+            lf.seek(0)
+            lf.truncate()
+            lf.write(json.dumps(ledger, indent=2) + "\n")
+            lf.flush()
+
+        if refused_map:
+            if accepted_count == 0:
+                fail("SMTP_ALL_RECIPIENTS_REFUSED", "All recipients were refused by the SMTP server.", {
+                    "sent": False,
+                    "partial_sent": False,
+                    "accepted_count": 0,
+                    "refused": refused_map,
+                })
+            fail("SMTP_PARTIAL_REFUSAL", f"{len(refused_map)} recipient(s) refused; {accepted_count} accepted (do not retry accepted recipients).", {
+                "sent": False,
+                "partial_sent": True,
+                "accepted_count": accepted_count,
+                "refused": refused_map,
+                "message_id": msg_id,
+                "sent_at": sent_at,
+            })
 
     print(json.dumps({
         "ok": True,
@@ -177,6 +202,8 @@ def main():
         "to": to_list,
         "cc": cc_list,
         "bcc_count": len(bcc_list),
+        "accepted_count": accepted_count,
+        "refused": {},
         "subject": subject,
         "mode": mode,
         "message_id": msg_id,

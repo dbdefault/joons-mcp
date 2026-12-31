@@ -212,9 +212,20 @@ export function resolveCompactCall(categoryName, args = {}, result, availability
     return compactError("INVALID_ARGUMENT", `알 수 없는 카테고리입니다: ${categoryName}`);
   }
 
-  const inner = cat
+  const LEGACY_OTHER_CATS = new Set(["joons_github", "joons_arke", "joons_pim", "joons_mail", "joons_mimageviewer"]);
+  let inner = cat
     ? tools.filter(t => compactCategoryOf(t.name) === cat)
     : tools.filter(t => !compactCategoryOf(t.name));
+  if (!cat && categoryName === "joons_other") {
+    const legacy = tools.filter(t => {
+      const c = compactCategoryOf(t.name);
+      return c && LEGACY_OTHER_CATS.has(c.name);
+    });
+    if (legacy.length) {
+      const seen = new Set(inner.map(t => t.name));
+      inner = [...inner, ...legacy.filter(t => !seen.has(t.name))];
+    }
+  }
 
   const supplied = Object.hasOwn(args, "tool") ? args.tool.trim() : "";
 
