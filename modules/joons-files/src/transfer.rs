@@ -289,7 +289,12 @@ impl Host {
         if self.is_windows || (self.local && cfg!(windows)) {
             let body = s.trim_start_matches('/');
             let drive = matches!(body.as_bytes(), [b'a'..=b'z' | b'A'..=b'Z', b':', b'/', ..]);
-            if body[if drive { 3 } else { 0 }..].contains(':') || s.starts_with("//") {
+            let components = &body[if drive { 3 } else { 0 }..];
+            if s.starts_with("//")
+                || components
+                    .split('/')
+                    .any(|name| !matches!(name, "" | ".") && !crate::rename::valid_name(name))
+            {
                 return Err(invalid());
             }
             if drive && !self.local && !s.starts_with('/') {
@@ -664,15 +669,17 @@ impl Request {
         } else {
             None
         };
+        // Part names identify paths and size, not content. Only reuse with verification.
+        let resume = self.resume && self.verify;
         let mut resumed = false;
         if to.local || relay {
-            resumed = pull(from, item, &local, self.resume)?;
+            resumed = pull(from, item, &local, resume)?;
             if relay && self.verify && Some(hash(&local)?) != source_hash {
                 return Err(mismatch());
             }
         }
         if !to.local {
-            let pos = offset(to, &part, item.size, self.resume)?;
+            let pos = offset(to, &part, item.size, resume)?;
             resumed |= pos > 0;
             if pos == 0 || pos != item.size {
                 let op = if pos > 0 { "reput" } else { "put" };
@@ -694,9 +701,7 @@ impl Request {
             publish(&part, dest, self.overwrite)?;
         } else {
             match to.stat(dest)? {
-                Some(Kind::File(_)) if self.overwrite => {
-                    to.sftp(&format!("rm {}", quoted(dest)))?;
-                }
+                Some(Kind::File(_)) if self.overwrite => {}
                 Some(_) => return Err(exists()),
                 None => {}
             }
@@ -997,6 +1002,14 @@ mod tests {
 
     #[test]
     fn sensitive_and_invalid_paths_are_rejected() {
+        let windows = Host {
+            local: true,
+            is_windows: true,
+            ..Default::default()
+        };
+        for path in ["C:/out/NUL.txt", "C:/out/file.", "C:/out/file "] {
+            assert_eq!(windows.path(path).unwrap_err().0, "INVALID_PATH");
+        }
         for path in ["", "  ", "x\0y", "a/../b", r"a\..\b", "foo\nrm x"] {
             assert_eq!(validate(path).unwrap_err().0, "INVALID_PATH");
         }
@@ -1053,7 +1066,7 @@ mod tests {
                 size: 3,
             };
             fs::write(&item.source, "abc").unwrap();
-            let req: Request = serde_json::from_value(
+            let mut req: Request = serde_json::from_value(
                 json!({"source_pc":"a","destination_pc":"a","destination_path":item.destination}),
             )
             .unwrap();
@@ -1069,6 +1082,11 @@ mod tests {
             assert_eq!(result["resumed"], true);
             assert_eq!(fs::read(&item.destination).unwrap(), b"abc");
             assert!(!Path::new(&part).exists());
+            req.verify = false;
+            req.overwrite = true;
+            fs::write(&part, "old").unwrap();
+            req.copy(&h, &h, &item).unwrap();
+            assert_eq!(fs::read(&item.destination).unwrap(), b"abc");
         })
         .await
         .unwrap();

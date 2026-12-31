@@ -123,7 +123,8 @@ fn build_command(
     match shell_name {
         "powershell" | "pwsh" => {
             let script_path = job_dir.join("run.ps1");
-            let user_script = format!("{POWERSHELL_UTF8_PREFIX}{command}\n");
+            // Windows PowerShell 5.1 reads BOM-less scripts using the system code page.
+            let user_script = format!("\u{feff}{POWERSHELL_UTF8_PREFIX}{command}\n");
             fs::write(&script_path, user_script)
                 .map_err(|e| ExecError::Io(format!("failed to write job script: {e}")))?;
             let run_path = ps_quote(&script_path.to_string_lossy());
@@ -134,7 +135,17 @@ fn build_command(
             let wrapper = format!(
                 "{POWERSHELL_UTF8_PREFIX}$__joons_code = 0\ntry {{\n  & {program} -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {run_path}\n  if ($null -ne $LASTEXITCODE) {{ $__joons_code = [int]$LASTEXITCODE }}\n  elseif (-not $?) {{ $__joons_code = 1 }}\n}} catch {{\n  [Console]::Error.WriteLine($_.ToString())\n  $__joons_code = if ($LASTEXITCODE) {{ [int]$LASTEXITCODE }} else {{ 1 }}\n}} finally {{\n  [System.IO.File]::WriteAllText({ec_path}, [string]$__joons_code)\n  [System.IO.File]::WriteAllText({fin_path}, [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ'))\n}}\nexit $__joons_code\n"
             );
-            cmd.args(lead_args).arg(wrapper);
+            let wrapper_path = job_dir.join("wrapper.ps1");
+            fs::write(&wrapper_path, format!("\u{feff}{wrapper}"))
+                .map_err(|e| ExecError::Io(format!("failed to write job wrapper: {e}")))?;
+            cmd.args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+            ])
+            .arg(wrapper_path);
         }
         "cmd" => {
             let script_path = job_dir.join("run.cmd");
@@ -326,7 +337,7 @@ fn read_tail(path: &Path, tail_bytes: usize) -> String {
         return String::new();
     }
     let mut buf = Vec::with_capacity((len - start) as usize);
-    if file.read_to_end(&mut buf).is_err() {
+    if file.take(len - start).read_to_end(&mut buf).is_err() {
         return String::new();
     }
     let slice = if start > 0 {
@@ -407,16 +418,12 @@ fn terminate_pid(pid: u32) -> bool {
     }
     #[cfg(unix)]
     {
-        if pid > i32::MAX as u32 {
+        if pid == 1 || pid > i32::MAX as u32 {
             return false;
         }
         let ipid = pid as i32;
-        // SAFETY: SIGTERM (15) to process group then process.
-        unsafe {
-            let _ = kill(-ipid, 15);
-            let _ = kill(ipid, 15);
-        }
-        true
+        // SAFETY: signal the dedicated group, falling back to the job leader.
+        unsafe { kill(-ipid, 15) == 0 || kill(ipid, 15) == 0 }
     }
     #[cfg(windows)]
     {
@@ -433,14 +440,37 @@ fn terminate_pid(pid: u32) -> bool {
     }
 }
 
+fn job_running(job_dir: &Path, pid: u32) -> bool {
+    !job_dir.join("stopped").exists()
+        && !job_dir.join("finished_at").exists()
+        && read_exit_code(job_dir).is_none()
+        && is_pid_running(pid)
+}
+
 fn job_summary(job_dir: &Path, meta: &JobMeta) -> Value {
-    let exit_code = read_exit_code(job_dir);
+    // The wrapper can finish during tasklist. Read final markers after the PID check.
+    let alive = job_running(job_dir, meta.pid);
+    let stopped = job_dir.join("stopped").is_file();
+    let mut exit_code = read_exit_code(job_dir);
     let finished_at = read_finished_at(job_dir, exit_code.is_some());
-    let running = exit_code.is_none() && is_pid_running(meta.pid);
+    if exit_code.is_none() && finished_at.is_some() {
+        exit_code = read_exit_code(job_dir);
+    }
+    let status = if stopped {
+        "stopped"
+    } else if exit_code.is_some() {
+        "exited"
+    } else if alive && finished_at.is_none() {
+        "running"
+    } else {
+        "unknown"
+    };
     json!({
         "job_id": meta.job_id,
         "pid": meta.pid,
-        "running": running,
+        "running": status == "running",
+        "status": status,
+        "stopped": stopped,
         "exit_code": exit_code,
         "started_at": meta.started_at,
         "finished_at": finished_at,
@@ -496,30 +526,25 @@ pub fn status(job_id: Option<&str>, tail_bytes: Option<u64>) -> Result<Value> {
         }
         Some(id) => {
             let (job_dir, meta) = load_meta(id)?;
-            let exit_code = read_exit_code(&job_dir);
-            let finished_at = read_finished_at(&job_dir, exit_code.is_some());
-            let running = exit_code.is_none() && is_pid_running(meta.pid);
-            let stdout_tail = read_tail(&job_dir.join("stdout.log"), tail);
-            let stderr_tail = read_tail(&job_dir.join("stderr.log"), tail);
-            Ok(json!({
-                "ok": true,
-                "job_id": meta.job_id,
-                "pid": meta.pid,
-                "running": running,
-                "exit_code": exit_code,
-                "started_at": meta.started_at,
-                "finished_at": finished_at,
-                "stdout_tail": stdout_tail,
-                "stderr_tail": stderr_tail,
-                "log_dir": meta.log_dir,
-            }))
+            let mut detail = job_summary(&job_dir, &meta);
+            detail["ok"] = json!(true);
+            detail["command"] = json!(
+                meta.command
+                    .chars()
+                    .take(DEFAULT_TAIL_BYTES)
+                    .collect::<String>()
+            );
+            detail["stdout_tail"] = json!(read_tail(&job_dir.join("stdout.log"), tail));
+            detail["stderr_tail"] = json!(read_tail(&job_dir.join("stderr.log"), tail));
+            detail["log_dir"] = json!(meta.log_dir);
+            Ok(detail)
         }
     }
 }
 
 pub fn stop(job_id: &str) -> Result<Value> {
     let (job_dir, meta) = load_meta(job_id)?;
-    let was_running = read_exit_code(&job_dir).is_none() && is_pid_running(meta.pid);
+    let was_running = job_running(&job_dir, meta.pid);
     let stopped = if was_running {
         let signaled = terminate_pid(meta.pid);
         let mut exited = !is_pid_running(meta.pid);
@@ -530,11 +555,16 @@ pub fn stop(job_id: &str) -> Result<Value> {
             std::thread::sleep(Duration::from_millis(50));
             exited = !is_pid_running(meta.pid);
         }
-        let fin_path = job_dir.join("finished_at");
-        if exited && !fin_path.exists() {
-            let _ = fs::write(fin_path, now_iso_utc());
+        let stopped = signaled && exited && read_exit_code(&job_dir).is_none();
+        if stopped {
+            fs::write(job_dir.join("stopped"), "")
+                .map_err(|e| ExecError::Io(format!("failed to record stop: {e}")))?;
+            if read_finished_at(&job_dir, false).is_none() {
+                fs::write(job_dir.join("finished_at"), now_iso_utc())
+                    .map_err(|e| ExecError::Io(format!("failed to record finish: {e}")))?;
+            }
         }
-        signaled && exited
+        stopped
     } else {
         false
     };
@@ -611,6 +641,11 @@ mod tests {
         let _ = fs::remove_dir_all(&log_dir);
         assert_eq!(final_status["ok"], true, "{final_status}");
         assert_eq!(final_status["exit_code"], 7, "{final_status}");
+        assert_eq!(final_status["status"], "exited");
+        assert_eq!(final_status["stopped"], false);
+        assert_eq!(final_status["command"], cmd);
+        assert_eq!(final_status["shell"], shell);
+        assert_eq!(final_status.get("cwd"), Some(&Value::Null));
         assert!(final_status["finished_at"].is_string(), "{final_status}");
         assert!(
             final_status["stdout_tail"]
@@ -661,6 +696,9 @@ mod tests {
 
         let after = status(Some(&job_id), Some(4096)).unwrap();
         assert_eq!(after["running"], false, "{after}");
+        assert_eq!(after["status"], "stopped");
+        assert_eq!(after["stopped"], true);
+        assert!(after["finished_at"].is_string());
 
         let second_stop = stop(&job_id).unwrap();
         assert_eq!(second_stop["was_running"], false, "{second_stop}");

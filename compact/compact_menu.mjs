@@ -86,7 +86,12 @@ export const isCompactTool = name => COMPACT_NAMES.has(String(name));
 
 const unavailableOf = (availability, toolName) => {
   const entry = availability?.[toolName];
-  if (entry == null) return null;
+  if (entry == null) {
+    if (toolName === "download.bolttorrent" && !process.env.BOLTTORRENT_URL?.trim()) {
+      return "BOLTTORRENT_URL is not configured.";
+    }
+    return null;
+  }
   if (entry === false) return "executor unavailable for this tool";
   if (entry.available === false) {
     return typeof entry.reason === "string" && entry.reason.trim()

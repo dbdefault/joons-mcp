@@ -139,7 +139,7 @@ pub const PROGRAMS: &[Program] = &[
         name: "Lightpanda",
         command: "lightpanda",
         env_key: "JOONS_HANDS_LIGHTPANDA_CMD",
-        description: "Lightpanda runs one command and waits for exit. Use fetch for page output. A long-running serve command cannot return a reusable CDP session through this tool.",
+        description: "Lightpanda requires a one-shot command (fetch, --help, version) and waits for exit. Long-running serve is unsupported and cannot return a reusable CDP session.",
         read_only: false,
     },
     Program {
@@ -255,6 +255,20 @@ fn bytes_to_capped_string(bytes: Vec<u8>) -> (String, bool) {
 
 fn validate_args(p: &Program, args: &[String]) -> Result<(), HandsError> {
     if p.tool == "browser.lightpanda"
+        && args.first().is_none_or(|arg| {
+            let a = arg.trim();
+            a == "serve"
+                || a == "--port"
+                || a == "--host"
+                || a.starts_with("--port=")
+                || a.starts_with("--host=")
+        })
+    {
+        return Err(HandsError::InvalidArguments(
+            "Lightpanda requires a one-shot command (fetch, --help, version); long-running serve is unsupported".into(),
+        ));
+    }
+    if p.tool == "browser.lightpanda"
         && let Some(index) = args.iter().position(|arg| arg.trim().is_empty())
     {
         return Err(HandsError::InvalidArguments(format!(
@@ -289,10 +303,10 @@ fn shot_scraper_error_summary(stderr: &str) -> String {
 
 pub async fn run(tool: &str, args: &[String], confirm: bool) -> Result<Value, HandsError> {
     let p = program(tool).ok_or_else(|| HandsError::UnknownTool(tool.to_string()))?;
+    validate_args(p, args)?;
     if !p.read_only && !confirm {
         return Err(HandsError::ApprovalRequired(p.name.to_string()));
     }
-    validate_args(p, args)?;
     let (command, _) = crate::programs::command(p);
     let mut cmd = Command::new(&command);
     cmd.args(args)
@@ -439,10 +453,13 @@ mod tests {
 
     #[tokio::test]
     async fn lightpanda_rejects_empty_arguments_before_launch() {
-        for args in ["", "   "] {
-            let err = run("browser.lightpanda", &[args.to_string()], true)
-                .await
-                .unwrap_err();
+        for args in [
+            vec![],
+            vec!["".into()],
+            vec!["   ".into()],
+            vec!["serve".into()],
+        ] {
+            let err = run("browser.lightpanda", &args, false).await.unwrap_err();
             assert!(matches!(err, HandsError::InvalidArguments(_)));
             assert!(err.to_string().starts_with("INVALID_ARGUMENTS:"));
         }

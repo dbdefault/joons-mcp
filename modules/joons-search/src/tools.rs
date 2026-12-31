@@ -751,7 +751,7 @@ fn dispatch_tool(name: &str, args: &Json) -> Result<Json, String> {
             {
                 return Ok(payload);
             }
-            let text = req_str(args, "text")?;
+            let text = optional_str(args, "text")?.ok_or("missing required argument 'text'")?;
             if args
                 .get("limit")
                 .is_some_and(|v| !matches!(v.as_u64(), Some(1..=100)))
@@ -1575,9 +1575,6 @@ fn routed_with_budget(
     };
     let china = if search {
         let q = req_str(args, "query")?;
-        if q.trim().is_empty() {
-            return Err("empty query".into());
-        }
         q.split_whitespace().any(|part| {
             let site = part.strip_prefix("site:").map(|h| format!("https://{h}"));
             url::Url::parse(site.as_deref().unwrap_or(part))
@@ -2275,7 +2272,9 @@ for await (const line of createInterface({input:process.stdin})) {
 
 fn perq_args(args: &Json, timeout: u64) -> Result<Vec<String>, String> {
     let fields = args.as_object().ok_or("arguments must be an object")?;
-    let q = req_str(args, "q")?;
+    let q = optional_str(args, "q")?
+        .filter(|q| !q.is_empty())
+        .ok_or("missing required non-empty string argument 'q'")?;
     if q.contains('\0') {
         return Err("q cannot contain a NUL character".into());
     }
@@ -3240,9 +3239,6 @@ fn call_searxng(base: &str, label: &str, args: &Json, timeout: u64) -> Result<Js
 }
 fn searx_once(base: &str, label: &str, args: &Json, timeout: u64) -> Result<Json, String> {
     let query = req_str(args, "query")?;
-    if query.trim().is_empty() {
-        return Err("empty query".into());
-    }
     if let Some(value) = args.get("pageno")
         && !matches!(value.as_u64(), Some(1..=MAX_PAGENO))
     {
@@ -3907,7 +3903,7 @@ fn check_rpc_reply(out: &mut Json) {
 fn req_str<'a>(args: &'a Json, key: &str) -> Result<&'a str, String> {
     args.get(key)
         .and_then(Json::as_str)
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| format!("missing required non-empty string argument '{key}'"))
 }
 
@@ -4136,6 +4132,40 @@ fn bolttorrent_call(args: &Json, timeout_secs: u64) -> Result<Json, String> {
         }
     }
 
+    let mut dl = None;
+    let mut up = None;
+    match action {
+        "add" => {
+            if args.get("urls").is_none() && args.get("torrent_path").is_none() {
+                return Err("action='add' requires 'urls' or 'torrent_path'".into());
+            }
+            for key in ["urls", "torrent_path", "savepath"] {
+                if args.get(key).is_some() {
+                    req_str(args, key)?;
+                }
+            }
+        }
+        "set_limits" => {
+            if args.get("hashes").is_some() {
+                req_str(args, "hashes")?;
+            }
+            let limit = |key: &str| {
+                args.get(key)
+                    .map(|v| {
+                        v.as_i64()
+                            .filter(|&n| n >= 0)
+                            .ok_or_else(|| format!("{key} must be an integer >= 0"))
+                    })
+                    .transpose()
+            };
+            dl = limit("dl_limit")?;
+            up = limit("up_limit")?;
+            if dl.is_none() && up.is_none() {
+                return Err("action='set_limits' requires 'dl_limit' and/or 'up_limit'".into());
+            }
+        }
+        _ => {}
+    }
     let base_raw = match configured_base(
         "BOLTTORRENT_URL",
         "bolttorrent",
@@ -4288,9 +4318,6 @@ fn bolttorrent_call(args: &Json, timeout_secs: u64) -> Result<Json, String> {
             "add" => {
                 let urls = optional_str(args, "urls")?;
                 let torrent_path = optional_str(args, "torrent_path")?;
-                if urls.is_none() && torrent_path.is_none() {
-                    return Err("action='add' requires 'urls' or 'torrent_path'".into());
-                }
                 if let Some(tp) = torrent_path
                     && !std::path::Path::new(tp).is_file()
                 {
@@ -4377,17 +4404,9 @@ fn bolttorrent_call(args: &Json, timeout_secs: u64) -> Result<Json, String> {
             }
             "set_limits" => {
                 let hashes = optional_str(args, "hashes")?;
-                let dl = args.get("dl_limit").and_then(|v| v.as_i64());
-                let up = args.get("up_limit").and_then(|v| v.as_i64());
-                if dl.is_none() && up.is_none() {
-                    return Err("action='set_limits' requires 'dl_limit' and/or 'up_limit'".into());
-                }
                 let mut ok = true;
                 let mut statuses = Vec::new();
                 if let Some(v) = dl {
-                    if v < 0 {
-                        return Err("dl_limit must be >= 0".into());
-                    }
                     let vs = v.to_string();
                     let (ep, fields): (&str, Vec<(&str, &str)>) = match hashes {
                         Some(h) => ("torrents/setDownloadLimit", vec![("hashes", h), ("limit", &vs)]),
@@ -4406,9 +4425,6 @@ fn bolttorrent_call(args: &Json, timeout_secs: u64) -> Result<Json, String> {
                     statuses.push(("dl_status", Json::from(st as i64)));
                 }
                 if let Some(v) = up {
-                    if v < 0 {
-                        return Err("up_limit must be >= 0".into());
-                    }
                     let vs = v.to_string();
                     let (ep, fields): (&str, Vec<(&str, &str)>) = match hashes {
                         Some(h) => ("torrents/setUploadLimit", vec![("hashes", h), ("limit", &vs)]),
@@ -4694,6 +4710,7 @@ mod tests {
 
     #[test]
     fn explicit_filters_do_not_disappear_before_dispatch() {
+        assert!(req_str(&json!({"query":" \t "}), "query").is_err());
         for key in ["language", "categories", "engines", "time_range"] {
             let args = json!({"query":"fixture", (key):false});
             assert!(

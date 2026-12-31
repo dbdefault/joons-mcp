@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::tools::{FilesError, Result, check_write_path, path_error};
 
-fn valid_name(name: &str) -> bool {
+pub(crate) fn valid_name(name: &str) -> bool {
     if name.trim().is_empty()
         || name.ends_with([' ', '.'])
         || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])

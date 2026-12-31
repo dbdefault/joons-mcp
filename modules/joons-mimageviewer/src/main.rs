@@ -567,13 +567,25 @@ fn dispatch(name: &str, args: &Value) -> Value {
         })
     };
 
+    let Some(fields) = args.as_object() else {
+        return wrap_err("INVALID_ARGUMENTS", "arguments must be a JSON object".into());
+    };
+    if let Some(tool) = catalog().as_array().unwrap().iter().find(|t| t["name"] == name) {
+        for key in fields.keys() {
+            if tool["inputSchema"]["properties"].get(key).is_none() {
+                return wrap_err("INVALID_ARGUMENTS", format!("unknown argument: {key}"));
+            }
+        }
+    }
+
     match name {
         "viewer.status" => {
+            let check_running = match args.get("check_running") {
+                None => false,
+                Some(Value::Bool(value)) => *value,
+                _ => return wrap_err("INVALID_ARGUMENTS", "check_running must be a boolean".into()),
+            };
             let paths = resolve_paths();
-            let check_running = args
-                .get("check_running")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
             status_for(&paths, check_running)
         }
         "viewer.extensions" => extensions_payload(),
@@ -608,7 +620,7 @@ fn dispatch(name: &str, args: &Value) -> Value {
             };
             let forward_args = match args.get("arguments") {
                 Some(v) if v.is_object() => v.clone(),
-                None | Some(Value::Null) => json!({}),
+                None => json!({}),
                 Some(_) => {
                     return wrap_err(
                         "INVALID_ARGUMENTS",
